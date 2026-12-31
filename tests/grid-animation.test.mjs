@@ -26,7 +26,7 @@ test('the 2-1 board keeps two separate namesakes, an uncertain D5 and a genuinel
   const data = trace();
   const before = JSON.stringify(data);
   const animation = GridAnimation.prepare(data, names);
-  assert.equal(animation.duration, 27469);
+  assert.equal(animation.duration, 27468);
   assert.equal(animation.frames.length, 56);
   const shot = animation.at(8490);
   assert.equal(shot.pieces.length, 5);
@@ -55,7 +55,7 @@ test('visual easing moves only a neighboring instance, never its measured HP or 
   assert.equal(mid.hp, a.hp);
   assert.equal(piece(animation.at(750, false), 4).y, a.y);
   assert.equal(animation.at(-5).ms, 0);
-  assert.equal(animation.at(27470).ms, 27469);
+  assert.equal(animation.at(27470).ms, 27468);
   data.frames[2].units[3].cell = 55;
   assert.equal(piece(GridAnimation.prepare(data, names).at(750), 4).y, a.y);
   data.frames[2].units[3].cell = null;

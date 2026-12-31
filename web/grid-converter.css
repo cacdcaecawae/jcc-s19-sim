@@ -657,3 +657,48 @@ progress {
     display: none;
   }
 }
+
+#opening-review {
+  margin-top: 14px;
+  padding: 10px 0;
+  border-block: 1px solid var(--line);
+}
+#opening-review summary {
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+#opening-count {
+  float: right;
+  color: var(--green);
+  font-size: 12px;
+}
+#opening-review p {
+  margin-top: 8px;
+  font-size: 12px;
+}
+#opening-cards {
+  max-height: min(44vh, 420px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+}
+.opening-card {
+  border-bottom: 1px solid var(--line);
+  padding: 10px 0;
+}
+.opening-card select {
+  font-size: 13px;
+  padding: 6px;
+  margin-bottom: 4px;
+  width: 100%;
+}
+.opening-card .opening-member {
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--green);
+  padding: 4px 0;
+}
+#reviewed-json {
+  margin-top: 10px;
+}

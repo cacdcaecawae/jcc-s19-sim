@@ -249,13 +249,13 @@ test('an optional seek failure keeps the original measurements and stops further
 test('the actual scanner and tracker share a single in-memory decoder, with no video or browser', async () => {
   const m = motion(),
     saved = [];
-  const requests = [];
+  const requests = [], openingReads = [];
   const node = new (class extends EventTarget {
     duration = 120;
     videoWidth = 1440;
     videoHeight = 1080;
     readyState = 4;
-    now = 0;
+    now = 0.1;
     set src(_) {
       this.dispatchEvent(new Event('loadeddata'));
     }
@@ -295,8 +295,18 @@ test('the actual scanner and tracker share a single in-memory decoder, with no v
     RoundGrid: { ...R, refineBounds: async () => ({ round: m.result }), alignedMotion: async () => m },
     Vision: {
       ...Vision,
-      analyze: (pixels, t) => {
-        if (t < 10000) return { time: t, width: m.first.width, height: m.first.height, bars: [] };
+      analyze: (pixels, t, config) => {
+        if (config?.openingOnly) {
+          assert.equal(t, pixels.ms);
+          assert(t <= m.first.time);
+          openingReads.push(t);
+          return { ...structuredClone(m.first), time: t };
+        }
+        if (t < 10000) {
+          assert(t >= 100);
+          assert.equal(t, pixels.ms);
+          return { time: t, width: m.first.width, height: m.first.height, bars: [] };
+        }
         const ms = t - m.first.time;
         return {
           time: t,
@@ -315,7 +325,9 @@ test('the actual scanner and tracker share a single in-memory decoder, with no v
   const code = readFileSync(new URL('../web/capture.js', import.meta.url), 'utf8');
   vm.runInNewContext(code + '\nglobalThis.scan=scan;', ctx);
   await ctx.scanVideo(0, 5, 2);
+  assert.equal(ctx.scan.report.start_ms, 100);
   assert.equal(saved.length, 1);
+  assert.equal(openingReads[0], m.first.time);
   const output = saved[0].motion;
   assert.equal(missing(msAt(track(output), 8000)).fill, 0.359);
   assert.deepEqual(requests[0], [m.first.time + 8000, 622]);

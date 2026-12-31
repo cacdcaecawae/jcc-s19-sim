@@ -16,18 +16,39 @@ function resetRoundView() {
   pauseDuel();
   duel = null;
 }
-function labelOpening(first, example = false) {
-  const model = example ? null : localFeatures();
-  return first.bars.map((bar) => {
-    const p = example ? { ...bar, items: [] } : detectedPoint(bar, first, model);
-    // Only numeric statistics of pre-fight pictures are used. Never look up
-    // a dossier by filename, timestamp, winner, later gear or hero damage.
-    return RoundGrid.suggestOpening(bar, p, Vision, openingColors, heroes, items);
-  });
+function labelOpening(first, example = false, memory = [], profile = state.request.profile) {
+  if (example) return RoundGrid.exampleOpening(first);
+  return RoundGrid.labelFirst(first, Vision, openingColors, heroes, items, openingOptions(profile, memory));
 }
-function makeDuelRound(r, motion, example = false) {
+function rerankOpening(game, memory) {
+  const { first } = game.motion;
+  const options = { ...openingOptions(game.profile, memory), stage: first.stage, time: first.time };
+  return game.points.map((p) =>
+    RoundGrid.suggestOpening(p, p, Vision, openingColors, heroes, items, options)
+  );
+}
+function refreshLaterOpenings(after = -1) {
+  if (!duel?.memory) return;
+  const memory = [];
+  for (const game of duel.rounds) {
+    if (!game.motion?.first || game.example) continue;
+    const { first } = game.motion;
+    // A saved prediction keeps its input even when an earlier label changes.
+    if (first.time > after && !game.checked && !game.pending && !game.prediction) {
+      game.points = game.draft
+        ? rerankOpening(game, memory)
+        : labelOpening(first, false, memory, game.profile);
+      game.projected = RoundGrid.track(game.motion, game.points, tiles, Vision);
+      game.attempted = !!game.draft;
+    }
+    RoundGrid.rememberOpening(memory, first.time, game.points, game.checked);
+  }
+  duel.memory = memory;
+}
+function makeDuelRound(r, motion, example = false, memory = []) {
   const first = motion.first;
-  const points = labelOpening(first, example);
+  const points = labelOpening(first, example, memory);
+  if (!example) RoundGrid.rememberOpening(memory, first.time, points);
   return {
     r,
     motion,
@@ -61,6 +82,7 @@ actions.roundExample = async () => {
 };
 function prepareRoundView(refined) {
   const { rounds } = scan.report;
+  const memory = [];
   const games = rounds.map((coarse, index) => {
     const r = refined[index]?.round || coarse;
     const unavailable = r.flags.includes('scouting')
@@ -70,13 +92,13 @@ function prepareRoundView(refined) {
         : '';
     const motion = !unavailable && refined[index]?.motion;
     if (!motion?.first) return { r, reason: unavailable || '首帧没有同时看清双方棋子' };
-    return makeDuelRound(r, motion);
+    return makeDuelRound(r, motion, false, memory);
   });
   const index = Math.max(
     0,
     games.findIndex((g) => g.motion)
   );
-  duel = { report: scan.report, index, rounds: games, raw: false, speed: 1, playing: false };
+  duel = { report: scan.report, index, rounds: games, memory, raw: false, speed: 1, playing: false };
   if (games.length && $('#manual-case')) $('#manual-case').open = false;
 }
 function roundEnd(game) {
@@ -97,6 +119,7 @@ async function predictRound(game, points, label, checked) {
       prediction,
       label,
       checked,
+      draft: false,
       points,
       actorIds,
       projected,
@@ -114,7 +137,7 @@ async function predictRound(game, points, label, checked) {
   }
 }
 function autoPredict(game) {
-  if (game.attempted || !RoundGrid.activeStage(game.label) || RoundGrid.missing(game.points)) return;
+  if (game.attempted || game.motion.first.gaps?.length || !RoundGrid.activeStage(game.label) || RoundGrid.missing(game.points)) return;
   game.attempted = true;
   predictRound(game, game.points, game.label, false)
     .catch((e) => {
@@ -201,6 +224,7 @@ function renderRoundView() {
   const what = { hero: '名字', at: '位置', star: '星级' }[field] || '装备';
   const issue =
     error ||
+    (!checked && motion.first.gaps?.length && '战前多帧显示还有棋子，请核对疑似漏检') ||
     (!RoundGrid.activeStage(game.label)
       ? '请确认开战回合'
       : missing === 1
@@ -216,11 +240,7 @@ function renderRoundView() {
       : timeDiff === 0
         ? '时长相同'
         : '模拟' + (timeDiff < 0 ? '短 ' : '长 ') + (Math.abs(timeDiff) / 1000).toFixed(2) + ' 秒';
-  const note = checked
-    ? '首帧已校对'
-    : points.some((p) => p.reference)
-      ? '部分棋子按已标注开局的颜色估计'
-      : '首帧自动识别';
+  const note = checked ? '首帧已校对' : game.draft ? '已暂存校对' : '首帧建议 · 请核对';
   const uncertain = points.flatMap((p, i) => (p.uncertain && !checked ? [i + 1] : []));
   const hint = uncertain.length ? ' · ' + uncertain.join('、') + ' 号格子待核对' : '';
   const result = (
@@ -815,18 +835,52 @@ actions.editOpening = () => {
       width: first.width,
       height: first.height,
       direct: true,
+      canSave: !game.example && !game.prediction,
       example: game.example,
     },
-    clone(game.points),
+    clone(game.example || game.checked ? game.points : rerankOpening(game, duel.memory)),
     true
   );
   const index = scan.points.findIndex((p) => RoundGrid.reviewField(p, scan.points));
   if (!RoundGrid.activeStage(game.label)) $('#review-stage').focus();
   else if (index !== -1) actions.focusDetection(String(index));
 };
-actions.addOpeningUnit = () => {
+// Save confirmed cells locally even if the rest of this opening is unknown.
+// Never replace a successful prediction or silently predict a partial review.
+actions.saveOpeningProgress = () => {
+  const game = currentDuel();
+  const first = game?.motion?.first;
+  if (!first || scan.selected?.opening !== first || game.example || game.prediction || game.pending)
+    throw Error('当前回合无法暂存，请重新选择');
+  if (!scan.points.length) throw Error('请至少保留一枚棋子');
+  const points = clone(scan.points);
+  Object.assign(game, {
+    points,
+    draft: true,
+    attempted: true,
+    label: $('#review-stage').value.trim(),
+    projected: RoundGrid.track(game.motion, points, tiles, Vision),
+    focus: Math.max(
+      0,
+      points.findIndex((p) => p.side === 'board')
+    ),
+  });
+  refreshLaterOpenings(first.time);
+  modal.close();
+  renderRoundView();
+  notify('校对仅在本段录像中保留，已更新后续待确认回合');
+};
+actions.addOpeningUnit = (value) => {
   if (scan.points.length >= 56) throw Error('已经达到棋盘容量');
-  scan.points.push({ side: 'board', at: '', star: 1, hero: null, slots: 0, items: [], uncertain: true });
+  const b = /^prior-\d+$/.test(value) && scan.selected.opening.gaps?.[+value.slice(6)];
+  if (b) {
+    if (scan.points.some((p) => p.side === b.side && p.at === b.at)) throw Error('这个格子已有棋子');
+    // No automatic labels, HP observation or track are asserted at the cutoff.
+    scan.points.push(detectedPoint(b, scan.selected, { ...b, hero: null, confirmed: true,
+      items: Array(b.slots).fill(null), confirmedItems: Array(b.slots).fill(true) }));
+  } else {
+    scan.points.push({ side: 'board', at: '', star: 1, hero: null, slots: 0, items: [], uncertain: true });
+  }
   renderDetections();
   actions.focusDetection(String(scan.points.length - 1));
 };
@@ -842,7 +896,7 @@ actions.predictOpening = () =>
     else if (index !== -1) actions.focusDetection(String(index));
     await predictRound(game, points, stage, true);
     if (currentDuel() !== game) return;
-    if (!game.example) learnOpening();
+    if (!game.example) refreshLaterOpenings(game.motion.first.time);
     modal.close();
     renderRoundView();
   });

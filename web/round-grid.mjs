@@ -108,28 +108,415 @@ export const RoundGrid = (() => {
     return points.filter((p) => reviewField(p, points)).length;
   }
 
-  // Shared by the local video route and the offline coverage check. Recognition
-  // is intentionally allowed to abstain. User-provided labels take priority.
-  function suggestOpening(bar, point, vision, palette, heroes, items) {
-    const unit = vision.identity(
-      bar.keys?.unit,
-      palette.unit.filter((e) => e.star === bar.star),
-      0.22
+  // The clock detector locates the cutoff. From here on we accept only an
+  // exact start and a short, backwards-only sequence of stable observations.
+  // Keep the start's boxes, instance order, equipment slots and stage.
+  async function poolOpening(first, read, vision) {
+    if (!first || !Number.isSafeInteger(first.time)) return null;
+    const tracks = first.bars.map((b) => [b]);
+    const prior = [];
+    const continuous = first.bars.map(
+      (b) => !!b.keys?.unit && !!b.at && first.bars.filter((p) => keyOf(p) === keyOf(b)).length === 1
     );
-    const p = { ...point };
-    if (!p.hero && unit && heroes.has(unit.id)) {
-      p.hero = unit.id;
-      p.reference = true;
-      p.suggestion = '与已标注开局的颜色接近，请核对';
+    // Avoid the brief zoom and buff animation just before a full clock.
+    // A paused, non-reset opening still uses the nearest earlier frame.
+    const reset = first.clock?.fill >= 0.88;
+    for (const dt of reset ? [430, 560, 780] : [180, 430, 780]) {
+      const t = first.time - dt;
+      if (t < 0 || !continuous.some(Boolean)) break;
+      let f;
+      try {
+        f = await read(t);
+      } catch (error) {
+        // Preroll is optional. A seek failure must not discard the exact
+        // opening, continue beyond a gap, or swallow cancellation.
+        if (error.name === 'AbortError') throw error;
+        break;
+      }
+      if (
+        !f ||
+        f.time !== t ||
+        f.time > first.time ||
+        f.width !== first.width ||
+        f.height !== first.height ||
+        (first.stage && f.stage && first.stage !== f.stage)
+      )
+        break;
+      prior.push(f);
+      for (const [i, b] of first.bars.entries()) {
+        if (!continuous[i]) continue;
+        const same = f.bars.filter((p) => p.side === b.side && p.at === b.at);
+        const p = same[0];
+        if (
+          same.length !== 1 ||
+          p.star !== b.star ||
+          p.slots !== b.slots ||
+          !(p.fill > 0.65) ||
+          Math.abs(p.width - b.width) > 2 ||
+          Math.hypot(p.x - b.x, p.y - b.y) > b.width * 0.14 ||
+          vision.unitSimilarity(p.keys?.unit, b.keys.unit, false) < 0.42 ||
+          (b.slots && b.keys.gear?.length !== b.slots) ||
+          b.keys.gear?.some((_, slot) => !vision.sameSlot(b.keys, p.keys, slot))
+        ) {
+          continuous[i] = false;
+          continue;
+        }
+        tracks[i].push(p);
+      }
     }
-    p.items = Array.from({ length: bar.slots || 0 }, (_, i) => {
-      if (point.items[i]) return point.items[i];
-      const gear = vision.identity(bar.keys?.gear?.[i], palette.gear, 0.17);
-      if (!gear || !items.has(gear.id)) return null;
-      p.reference = true;
-      return gear.id;
+    const bars = tracks.map((list) => {
+      const b = list[0];
+      if (list.length === 1) return b;
+      const pool = (select) => {
+        const keys = list.map(select);
+        if (keys.some((k) => !k || k.length !== keys[0]?.length)) return keys[0];
+        return keys[0].map((_, n) => Math.round(keys.reduce((sum, k) => sum + k[n], 0) / keys.length));
+      };
+      const keys = { ...b.keys, unit: pool((q) => q.keys.unit) };
+      // Retain the observed poses alongside the average only for this
+      // opening. Neither the reference table nor memory stores the set.
+      if (list.length >= 3) keys.poses = list.map((q) => q.keys.unit);
+      // A shifted match confirms continuity, but averaging unaligned
+      // probes would blur the icon. Keep the exact opening in that case.
+      if (b.keys.shifts) {
+        keys.shifts = b.keys.shifts.map((probes, slot) =>
+          list.every((q) => vision.iconSimilarity(q.keys.gear[slot], b.keys.gear[slot]) >= 0.9)
+            ? probes.map((_, i) => pool((q) => q.keys.shifts?.[slot]?.[i]))
+            : probes
+        );
+        keys.gear = keys.shifts.map((probes) => probes[0]);
+      }
+      const median = (k) => {
+        const sorted = list
+          .map((q) => q[k])
+          .filter(Number.isFinite)
+          .sort((a, b) => a - b);
+        return sorted.length >= 3 ? sorted[sorted.length >> 1] : b[k];
+      };
+      const hp = median('hp_estimate');
+      const before = list.slice(1);
+      const activated =
+        reset &&
+        b.slots > 0 &&
+        before.length >= 2 &&
+        hp > 0 &&
+        b.hp_estimate > hp * 1.05 &&
+        before.every(
+          (p, i) =>
+            prior[i].clock?.fill <= 0.2 && p.hp_estimate > 0 && Math.abs(p.hp_estimate - hp) <= hp * 0.045
+        ) &&
+        vision.unitSimilarity(b.keys.unit, before[0].keys.unit, false) >= 0.65 &&
+        vision.unitSimilarity(before[0].keys.unit, before[1].keys.unit, false) >= 0.65;
+      return {
+        ...b,
+        keys,
+        pooled: list.length,
+        ...(activated ? { hudHpGain: b.hp_estimate - hp } : {}),
+        hp_estimate: hp,
+        mana_fill: median('mana_fill'),
+      };
     });
+    // A disappearing bar can make the remaining roster look complete. Only
+    // flag stable extra cells seen on BOTH immediately preceding samples.
+    // Neither the first-frame observations nor the raw trace gains a unit.
+    const gaps = [];
+    if (prior.length >= 2) {
+      for (const side of teams) {
+        const group = (list) => list.filter((b) => b.side === side && b.at && b.fill > 0.65);
+        const [near, earlier] = prior.slice(0, 2).map((f) => group(f.bars));
+        const now = bars.filter((b) => b.side === side);
+        if (Math.min(near.length, earlier.length) <= now.length) continue;
+        for (const b of near) {
+          if (now.some((p) => p.at === b.at) || near.filter((p) => p.at === b.at).length !== 1) continue;
+          const found = earlier.filter((p) => p.at === b.at);
+          const p = found[0];
+          if (
+            found.length !== 1 ||
+            p.star !== b.star ||
+            p.slots !== b.slots ||
+            Math.hypot(p.x - b.x, p.y - b.y) > b.width * 0.14
+          )
+            continue;
+          const { at, star, slots, keys, hp_estimate, mana_fill } = b;
+          gaps.push({
+            side,
+            at,
+            star,
+            slots,
+            keys,
+            hp_estimate,
+            mana_fill,
+            source_ms: prior[0].time,
+            uncertain: true,
+          });
+        }
+      }
+    }
+    return { ...first, bars, ...(gaps.length ? { gaps } : {}) };
+  }
+
+  // A fresh array belongs to exactly one source. Re-confirming a round
+  // replaces its record. Never turn a candidate list into training data.
+  function rememberOpening(memory, time, points, confirmed = false) {
+    if (!Number.isSafeInteger(time) || time < 0) return;
+    for (let i = memory.length - 1; i >= 0; i--) if (memory[i].time === time) memory.splice(i, 1);
+    for (const p of points) {
+      if (
+        !p.at ||
+        !teams.includes(p.side) ||
+        !p.keys ||
+        points.filter((q) => keyOf(q) === keyOf(p)).length !== 1
+      )
+        continue;
+      const manual = confirmed || p.confirmed;
+      const hero = p.hero && (manual || p.autoHero) ? p.hero : null;
+      const gear = (p.items ?? []).flatMap((id, i) =>
+        id && (confirmed || p.confirmedItems?.[i] || p.autoItems?.[i]) && p.keys.gear?.[i]
+          ? [{ id, key: p.keys.gear[i] }]
+          : []
+      );
+      if (hero || gear.length)
+        memory.push({
+          time,
+          side: p.side,
+          at: p.at,
+          id: hero,
+          star: p.star,
+          key: p.keys.unit,
+          manual: !!manual,
+          gear,
+        });
+    }
+  }
+  const rounded = (score) => Math.round(Math.min(1, Math.max(0, score)) * 1000) / 1000;
+  const order = (a, b) => b.score - a.score || (a.heroId ?? a.itemId) - (b.heroId ?? b.itemId);
+  const clear = (a, b, threshold, gap) => a?.score >= threshold && a.score - (b?.score ?? 0) >= gap;
+  function chooseGear(matches, external, items) {
+    const ranked = new Map();
+    for (const { id, score } of matches)
+      if (items.has(id)) {
+        ranked.set(id, { itemId: id, score, reason: score >= 0.7 ? '图标纹理吻合' : '图标相似度低' });
+      }
+    for (const { itemId, score } of external ?? []) {
+      if (!items.has(itemId)) continue;
+      const old = ranked.get(itemId);
+      if (!old || old.score < score)
+        ranked.set(itemId, { itemId, score, reason: '本地模型候选', external: true });
+    }
+    const list = [...ranked.values()].sort(order).slice(0, 3);
+    const [a, b] = list;
+    const accepted = clear(a, b, a?.external ? 0.97 : 0.84, 0.09);
+    return {
+      list: list.map(({ itemId, score, reason }) => ({ itemId, score, reason })),
+      id: accepted ? a.itemId : null,
+    };
+  }
+  function rankHeroes(bar, vision, palette, heroes, worn, past, options) {
+    const stats = options.stats ?? palette.stats ?? [];
+    const panels = vision.suggest(bar, options.catalog ?? palette.stats ?? [], stats, options.stage, {
+      items: worn,
+      bonuses: options.bonuses ?? palette.bonuses,
+      all: true,
+    });
+    const byId = new Map(panels.map((x) => [x.id, x]));
+    const external = options.external?.candidates ?? [];
+    const references = [...(palette.unit ?? []), ...past.filter((r) => r.id && r.side === bar.side)];
+    const looks = new Map();
+    for (const r of references) {
+      if (!heroes.has(r.id)) continue;
+      const pooled = vision.unitSimilarity(bar.keys?.unit, r.key);
+      let raw = pooled;
+      // A moving weapon can blur a good match in the average. Require
+      // the pooled appearance to clear the usual gate AND at least two
+      // frames to support this exact template before using the best pose.
+      if (pooled >= 0.61 && pooled < 0.9 && bar.keys?.poses?.length >= 3) {
+        const support = bar.keys.poses
+          .map((key) => vision.unitSimilarity(key, r.key))
+          .filter((s) => s >= 0.65);
+        if (support.length >= 2) raw = Math.max(pooled, ...support);
+      }
+      const prior = r.time != null && r.side === bar.side;
+      const same = prior && r.at === bar.at;
+      const visual = rounded(
+        raw -
+          (r.star === bar.star ? 0 : 0.055) +
+          (prior && raw >= 0.52 ? (same && bar.side === 'board' ? 0.08 : 0.03) : 0)
+      );
+      if (visual > (looks.get(r.id)?.visual ?? 0))
+        looks.set(r.id, { visual, prior, manual: r.manual, raw, poses: raw > pooled });
+    }
+    for (const { heroId, score } of external) {
+      if (heroes.has(heroId) && score > (looks.get(heroId)?.visual ?? 0))
+        looks.set(heroId, { visual: score, raw: score, external: true });
+    }
+    const ids = new Set([...byId.keys(), ...looks.keys()]);
+    const candidates = [];
+    for (const heroId of ids) {
+      if (!heroes.has(heroId)) continue;
+      const m = byId.get(heroId),
+        look = looks.get(heroId);
+      const visual = look?.visual ?? 0;
+      // A well-observed nonzero starting meter is useful when a team buff
+      // raises HP. A zero meter cannot disambiguate two manaless openings.
+      const boosted =
+        !look?.external &&
+        !m?.unknown &&
+        bar.pooled >= 2 &&
+        bar.mana_fill >= 0.15 &&
+        look?.raw >= 0.76 &&
+        m?.manaError != null &&
+        m.manaError <= 0.03 &&
+        m.hpError > 0.065 &&
+        m.hpError <= 0.2;
+      const numeric = boosted ? 0.82 : m ? Math.exp(-0.32 * m.error) : 0;
+      const observed = !!bar.hp_estimate || Number.isFinite(bar.mana_fill);
+      if (!observed && !visual) continue;
+      const matched = (boosted || m?.plausible) && observed;
+      const reasons = [];
+      if (look?.external) reasons.push('本地模型候选');
+      else if (look?.prior && visual >= 0.53)
+        reasons.push(look.manual ? '同场较早回合已确认' : '同场较早回合外观接近');
+      else if (look?.poses) reasons.push('多帧开局外观吻合');
+      else if (visual >= 0.5) reasons.push('开局外观接近');
+      if (m?.beforeHpGain) reasons.push('已取装备生效前的稳定血量');
+      else if (m?.hpBonus || m?.startBonus) reasons.push('已折算装备');
+      if (boosted) reasons.push('蓝条吻合，可能有额外生命');
+      else if (matched) {
+        const hp = m.hpError != null && Math.abs(m.hpError) < 0.065;
+        const mana = m.manaError != null && m.manaError < 0.065;
+        reasons.push(hp && mana ? '血量和蓝条吻合' : hp ? '血量接近' : mana ? '蓝条接近' : '面板近似');
+      } else if (observed) reasons.push('面板偏差较大');
+      if (m?.unknown) reasons.push('装备待定');
+      // Several champions share exactly the same base HP and an empty
+      // initial meter. A missing template for one of them must not make a
+      // weak resemblance to another one decisive.
+      const identical =
+        bar.mana_fill === 0 &&
+        m?.manaError === 0 &&
+        panels.some((v) => v.id !== heroId && v.hpError === m.hpError && v.manaError === 0);
+      if (identical && !(look?.raw >= 0.7)) reasons.push('同血量空蓝条，需核对外观');
+      const score = rounded(0.56 * numeric + 0.44 * visual);
+      const supported =
+        matched &&
+        m.hpError != null &&
+        (boosted || Math.abs(m.hpError) <= (m.unknown ? 0.19 : 0.065)) &&
+        (m.manaError == null ? visual >= 0.84 : m.manaError < (m.unknown ? 0.13 : 0.09)) &&
+        (!identical || look?.raw >= 0.7) &&
+        // A geared training dummy can have the same early HP and empty
+        // meter as a champion. History alone must not bridge this ambiguity.
+        (!(bar.hudHpGain > 0) || bar.mana_fill > 0 || look?.raw >= 0.84) &&
+        visual >= (look?.external ? 0.94 : 0.61);
+      candidates.push({ heroId, score, reason: reasons.join(' · ') || '仅有外观线索', supported });
+    }
+    candidates.sort(order);
+    const [a, b] = candidates;
+    const auto = a?.supported && clear(a, b, 0.765, 0.09);
+    const shortlist = candidates.slice(0, 3);
+    // Two visually inconclusive leads may share a precise panel with
+    // another hero missing from the library. Prefer that tied alternative
+    // to a weak third look. Do not change any score or the auto decision.
+    const panel = byId.get(a?.heroId);
+    if (
+      !auto &&
+      shortlist.length === 3 &&
+      !shortlist.some((x) => x.supported || (looks.get(x.heroId)?.visual ?? 0) >= 0.61) &&
+      !panel?.unknown &&
+      panel?.hpError != null &&
+      Math.abs(panel.hpError) <= 0.065 &&
+      panel.manaError != null &&
+      panel.manaError <= 0.065
+    ) {
+      const tied = ({ heroId }) => {
+        const m = byId.get(heroId);
+        return m?.hpError === panel.hpError && m.manaError === panel.manaError;
+      };
+      if (tied(b)) shortlist[2] = candidates.slice(2).find(tied) ?? shortlist[2];
+    }
+    return {
+      candidates: shortlist.map(({ heroId, score, reason }) => ({ heroId, score, reason })),
+      hero: auto ? a.heroId : null,
+    };
+  }
+
+  // No score, timing, outcome, simulated roster or equipment events are inputs.
+  function suggestOpening(bar, point, vision, palette, heroes, items, options = {}) {
+    const limit = options.start_ms ?? options.time;
+    if (limit != null && [options.time, bar.time, bar.source_ms].some((t) => t > limit))
+      throw Error('开局画面晚于开战时刻');
+    const past = (options.memory ?? []).filter((r) => r.time < options.time && r.time >= 0);
+    const templates = [
+      ...(palette.gear ?? []),
+      ...(options.gear ?? []),
+      ...past.flatMap((r) => r.gear ?? []),
+    ];
+    const p = {};
+    for (const k of [
+      'side',
+      'at',
+      'star',
+      'slots',
+      'fill',
+      'x',
+      'y',
+      'width',
+      'uncertain',
+      'keys',
+      'pooled',
+      'hp_estimate',
+      'hudHpGain',
+      'mana_fill',
+      'gearChecked',
+      'confirmed',
+      'confirmedItems',
+    ]) {
+      if (Object.hasOwn(point, k)) p[k] = point[k];
+    }
+    p.items = [...(point.items ?? [])];
+    p.itemCandidates = [];
+    p.autoItems = [];
+    for (let i = 0; i < bar.slots; i++) {
+      const matches = vision.iconMatches(bar.keys?.shifts?.[i] ?? bar.keys?.gear?.[i], templates);
+      const gear = chooseGear(matches, options.external?.itemCandidates?.[i], items);
+      p.itemCandidates.push(gear.list);
+      const eligible = !p.confirmedItems?.[i] && !p.gearChecked && (!p.items[i] || point.autoItems?.[i]);
+      p.autoItems.push(eligible && !!gear.id);
+      if (eligible) p.items[i] = gear.id;
+    }
+    const measured = p.gearChecked ? { ...bar, slots: p.items.filter(Boolean).length } : bar;
+    const ranked = rankHeroes(measured, vision, palette, heroes, p.items, past, options);
+    p.candidates = ranked.candidates;
+    const keep = p.confirmed || (point.hero && !point.autoHero);
+    p.autoHero = !keep && !!ranked.hero;
+    p.hero = keep ? point.hero : ranked.hero;
+    if (p.autoHero || p.autoItems.some(Boolean)) {
+      p.reference = true;
+      p.suggestion = p.autoHero ? ranked.candidates[0].reason + '，请核对' : '装备图标吻合，请核对';
+    }
     return p;
+  }
+  function labelFirst(first, vision, palette, heroes, items, options = {}) {
+    return first.bars.map((b, i) => {
+      const edit = options.edits?.get(i + 1);
+      const point = { ...b, hero: edit?.hero ?? null, items: edit?.items ?? [] };
+      if (edit && Object.hasOwn(edit, 'hero')) point.confirmed = true;
+      if (edit?.items) point.confirmedItems = edit.items.map(() => true);
+      const p = suggestOpening(b, point, vision, palette, heroes, items, {
+        ...options,
+        time: first.time,
+        stage: first.stage,
+        external: options.external?.[i],
+      });
+      return p;
+    });
+  }
+  // Called only by the explicit tutorial. Its hand-reviewed opening carries
+  // no keys, never enters memory and cannot match an uploaded video.
+  function exampleOpening(first) {
+    return first.bars.map((b) => ({
+      ...b,
+      items: [],
+      hero: first.reviewed?.find((r) => keyOf(r) === keyOf(b))?.hero ?? null,
+    }));
   }
 
   // Save only motion observations for the visible round. In particular, no
@@ -570,7 +957,15 @@ export const RoundGrid = (() => {
         if (!visible({ fill })) continue;
         const { cell, side, star, between } = u;
         const manaFill = f.manaFills?.[j];
-        lanes.push({ ms: job.ms, cell, side, star, between, fill, ...(manaFill != null ? { manaFill } : {}) });
+        lanes.push({
+          ms: job.ms,
+          cell,
+          side,
+          star,
+          between,
+          fill,
+          ...(manaFill != null ? { manaFill } : {}),
+        });
       }
     }
     return { ...motion, lanes, extras, review };
@@ -616,6 +1011,10 @@ export const RoundGrid = (() => {
     reviewField,
     missing,
     suggestOpening,
+    labelFirst,
+    exampleOpening,
+    poolOpening,
+    rememberOpening,
     track,
     readAt,
     actorIds,

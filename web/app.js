@@ -12,6 +12,11 @@ const iconPicker = IconPicker.attach(artLibrary, () => {
   if (state.page === 'edit') updateEditor();
   else if (state.page === 'replay') drawFrame();
   else if (state.page === 'actual' && currentDuel() && $('#observed-grid .tokens')) {
+    refreshLaterOpenings();
+    if (!currentDuel().prediction) {
+      renderRoundView();
+      return;
+    }
     delete $('#observed-grid .tokens').dataset.snapshot;
     delete $('.round-roster').dataset.focus;
     drawRound();

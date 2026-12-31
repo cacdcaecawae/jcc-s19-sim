@@ -14,13 +14,14 @@
     el('faces').checked = true;
     refreshDisplay();
   });
+  const gearIds = new Set(gridCatalog.items);
   const reader = GridVideo.create({
     Vision,
     RoundGrid,
     RoundData,
     openingColors,
     heroes: names,
-    items: new Set(gridCatalog.items),
+    items: gearIds,
   });
   const context = el('board').getContext('2d', { alpha: false, willReadFrequently: true });
   const stamp = GridAnimation.stamp;
@@ -49,6 +50,111 @@
     else edits.delete(instance);
     el('faces').checked = true;
     refreshDisplay();
+  }
+  // Review is a second view over the measurements. Keep the raw trace
+  // immutable and rebuild the short per-video timeline in chronological order.
+  function relabel() {
+    if (!source?.openings) return;
+    const memory = [],
+      gear = library.features(Vision).gear;
+    source.points = [];
+    source.openings.forEach((first, i) => {
+      if (!first) return;
+      const points = RoundGrid.labelFirst(first, Vision, openingColors, names, gearIds, {
+        memory,
+        gear,
+        edits: source.edits?.[i],
+      });
+      source.points[i] = points;
+      RoundGrid.rememberOpening(memory, first.time, points);
+    });
+  }
+  const gearNames = new Map(IconCatalog.item.map(([id, , label]) => [id, label]));
+  function setGear(instance, slot, id) {
+    const items = (source.edits?.[index]?.get(instance)?.items ?? []).slice();
+    items[slot] = id;
+    editInstance(instance, { items });
+  }
+  function renderChoices() {
+    const host = el('opening-cards'),
+      points = source?.points?.[index];
+    el('opening-review').hidden = !points;
+    el('opening-gaps')?.remove();
+    host.replaceChildren();
+    if (!points) return;
+    const pending = points.filter((p) => !p.hero || p.items.filter(Boolean).length < p.slots);
+    const gaps = source.openings[index].gaps;
+    el('opening-count').textContent = gaps?.length
+      ? '疑似漏检'
+      : pending.length
+        ? pending.length + ' 枚待核对'
+        : '已填齐';
+    if (gaps?.length) {
+      const hint = document.createElement('p');
+      const cells = gaps.map((p) => (p.side === 'board' ? '我方 ' : '对方 ') + p.at);
+      hint.textContent = '战前还看见' + cells.join('、') + '。首帧未读到，轨迹没有自动补入。';
+      hint.id = 'opening-gaps';
+      host.before(hint);
+    }
+    const nodes = points.map((p, i) => {
+      const instance = i + 1;
+      const card = document.createElement('section');
+      const head = document.createElement('button');
+      card.className = 'opening-card';
+      head.type = 'button';
+      head.className = 'opening-member';
+      const label = names.get(p.hero) || '待定';
+      head.textContent =
+        instance +
+        ' · ' +
+        (p.side === 'board' ? '我方 ' : '对方 ') +
+        (p.at || '格子待定') +
+        ' · ' +
+        p.star +
+        ' 星 · ' +
+        label +
+        '  ›';
+      head.onclick = () => chooseHero({ ...p, instance, label });
+      const choices = document.createElement('div');
+      choices.innerHTML = OpeningChoices.cards(p, i, library);
+      card.append(head, choices);
+      for (let slot = 0; slot < p.slots; slot++) {
+        const select = document.createElement('select');
+        select.setAttribute('aria-label', instance + ' 号 · 装备 ' + (slot + 1));
+        select.add(new Option('装备 ' + (slot + 1) + ' · 待定', ''));
+        for (const [id, name] of gearNames) select.add(new Option(name, id));
+        select.value = p.items[slot] || '';
+        select.onchange = () => setGear(instance, slot, +select.value || null);
+        card.append(select);
+      }
+      return card;
+    });
+    host.replaceChildren(...nodes);
+  }
+  el('opening-cards').onclick = (event) => {
+    const target = event.target.closest('.opening-pick');
+    if (!target || job) return;
+    const [i, slot, id] = target.dataset.value.split('/').map(Number);
+    pause();
+    if (slot < 0) editInstance(i + 1, { hero: id, photo: null });
+    else setGear(i + 1, slot, id);
+    el('opening-cards')
+      .querySelector('[data-value="' + target.dataset.value + '"]')
+      ?.focus({ preventScroll: true });
+  };
+  el('opening-review').ontoggle = () => {
+    if (el('opening-review').open && !el('opening-review').hidden) pause();
+  };
+  function extractOptions(video, signal, openings, i) {
+    return {
+      signal,
+      progress,
+      readOpening: video.readOpening,
+      gear: library.features(Vision).gear,
+      onPoints: (first) => {
+        openings[i] = first;
+      },
+    };
   }
   function chooseHero(p) {
     pause();
@@ -142,6 +248,9 @@
       video.playsInline = true;
       video.src = url;
       await ready(video, 'loadeddata', signal);
+      // Some MP4s start at a positive PTS even when seekable.start(0)
+      // reports zero. This is a new, paused local player.
+      const firstMs = Math.ceil(video.currentTime * 1000);
       const { videoWidth: w, videoHeight: h, duration } = video;
       if (!w || !h || !Number.isFinite(duration))
         throw Error('未能获取视频时长，请选取能正常拖动进度条的本地文件。');
@@ -170,14 +279,21 @@
       const read = async (t, hints = []) => {
         await draw(t);
         const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height);
-        const frame = Vision.analyze(pixels, t, { labels: true });
+        const frame = Vision.analyze(pixels, t);
         if (hints.length) {
           frame.fills = hints.map((h) => Vision.trackedFill(pixels, h));
           frame.manaFills = hints.map((h) => Vision.manaFill(pixels, h));
         }
         return frame;
       };
-      return { duration: Math.floor(duration * 1000), read, thumb, close };
+      const readOpening = async (t) => {
+        if (t < firstMs) return null;
+        await draw(t);
+        if (!Vision.atOrBefore(video, t)) return null;
+        const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        return Vision.analyze(pixels, t, { labels: true, openingOnly: true });
+      };
+      return { duration: Math.floor(duration * 1000), firstMs, read, readOpening, thumb, close };
     } catch (error) {
       close();
       throw error;
@@ -244,6 +360,8 @@
     el('home').hidden = false;
     el('source').textContent = '';
     el('units').replaceChildren();
+    el('opening-cards').replaceChildren();
+    el('opening-review').open = false;
     context.clearRect(0, 0, context.canvas.width, context.canvas.height);
     el('segment').replaceChildren();
     report('');
@@ -371,7 +489,12 @@
   }
 
   function presentation(data, i) {
-    const view = GridPortraits.resolve(data.roster, library, source.photos?.[i], source.edits?.[i]);
+    relabel();
+    const roster = data.roster.map((row, n) => {
+      const p = source.points?.[i]?.[n];
+      return p ? { ...row, hero: p.hero, items: p.items } : row;
+    });
+    const view = GridPortraits.resolve(roster, library, source.photos?.[i], source.edits?.[i]);
     return [view, GridAnimation.prepare({ ...data, roster: view.roster }, names)];
   }
   function updateHint() {
@@ -400,6 +523,7 @@
     [display, animation] = presentation(trace, index);
     clearResult();
     updateHint();
+    renderChoices();
     lastIndex = -1;
     paint(elapsed);
   }
@@ -428,6 +552,7 @@
     el('range').textContent = (animation.partial ? '可见片段' : '原片') + '  ' + range;
     el('samples').textContent = animation.frames.length + ' 帧';
     updateHint();
+    renderChoices();
     el('seek').max = animation.duration;
     lastIndex = -1;
     paint(0);
@@ -462,17 +587,17 @@
         throw Error('请选择对局录像或实战数据 JSON。');
       const video = await decode(file, signal);
       try {
-        const scan = await reader.scan(video.duration, video.read, { signal, progress });
+        const scan = await reader.scan(video.duration, video.read, { signal, progress, firstMs: video.firstMs });
         const parts = scan.segments;
         if (!parts.length)
           throw Error(
             '没有找到双方同时出现的连续血条。请检查录像是否包含横屏对战画面，或换一段更清晰的片段。'
           );
-        const docs = [],
+        const docs = [], openings = [],
           photos = [];
         for (let i = 0; i < parts.length; i++) {
           try {
-            docs[i] = await reader.extract(scan, i, video.read, { signal, progress });
+            docs[i] = await reader.extract(scan, i, video.read, extractOptions(video, signal, openings, i));
           } catch (error) {
             if (error.name === 'AbortError' || i === parts.length - 1) throw error;
             continue;
@@ -484,6 +609,7 @@
             parts,
             scan,
             docs,
+            openings,
             file,
             photos,
           };
@@ -502,7 +628,7 @@
       if (!source.docs[choice]) {
         const video = await decode(source.file, signal);
         try {
-          const data = await reader.extract(source.scan, choice, video.read, { signal, progress });
+          const data = await reader.extract(source.scan, choice, video.read, extractOptions(video, signal, source.openings, choice));
           source.photos[choice] = await collectPhotos(data, video, signal);
           source.docs[choice] = data;
         } finally {
@@ -538,13 +664,21 @@
       link.click();
     });
   }
-  el('json').onclick = () => {
-    const url = URL.createObjectURL(new Blob([JSON.stringify(trace)], { type: 'application/json' }));
+  function saveTrace(data, suffix = '') {
+    const url = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }));
     const a = document.createElement('a');
     a.href = url;
-    a.download = filename() + '.json';
+    a.download = filename() + suffix + '.json';
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 30000);
+  }
+  el('json').onclick = () => saveTrace(trace);
+  el('reviewed-json').onclick = () => {
+    const roster = trace.roster.map((row, i) => {
+      const { hero, items } = source.points[index][i];
+      return { ...row, hero, items };
+    });
+    saveTrace({ ...trace, roster }, '-校对');
   };
   el('file').onchange = (e) => {
     load(e.target.files[0]);
@@ -576,6 +710,7 @@
   el('smooth').onchange = el('faces').onchange = () => {
     clearResult();
     updateHint();
+    renderChoices();
     lastIndex = -1;
     paint(elapsed);
   };
