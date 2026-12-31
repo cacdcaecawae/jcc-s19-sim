@@ -27,6 +27,7 @@ export function buildGridConverter(demo, { noArt = false } = {}) {
     'icon-picker.mjs',
     'vision.mjs',
     'opening-labels.mjs',
+    'opening-choices.mjs',
     'round-example.mjs',
     'round-grid.mjs',
     'round-data.mjs',
@@ -37,7 +38,7 @@ export function buildGridConverter(demo, { noArt = false } = {}) {
     'grid-converter.js',
   ];
   return read('web/grid-converter.html')
-    .replace('/*__THEME__*/', () => read('web/grid-converter.css') + '\n' + read('web/icon-picker.css'))
+    .replace('/*__THEME__*/', () => read('web/grid-converter.css') + '\n' + read('web/icon-picker.css') + '\n' + read('web/opening-choices.css'))
     .replace('/*__CATALOG__*/', () => JSON.stringify(labels).replaceAll('<', '\\u003c'))
     .replace('/*__PORTRAITS__*/', () => bundledPortraitsJson(catalog, noArt))
     .replace('/*__MODULES__*/', () => modules.map((name) => read('web/' + name)).join('\n'));

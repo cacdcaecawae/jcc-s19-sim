@@ -1,0 +1,341 @@
+{
+  "schema": "jcc-verify/1",
+  "suite": "full",
+  "started_at": "2026-12-31T11:02:30Z",
+  "status": "passed",
+  "git_head": "9252c5205eb514a16aba0cf331b5a9e5a7d0af7d",
+  "versions": {
+    "node": "v25.9.0",
+    "python": "3.9.6",
+    "cargo": "cargo 1.96.1 (356927216 2026-06-26)",
+    "rustc": "rustc 1.96.1 (31fca3adb 2026-06-26)"
+  },
+  "source_sha256": "80539ad0b52b69a535b1c7ba1e7790c63a7d504cd843ad9cbb791766e4b6ef40",
+  "plans": {
+    "BASE-01": "f5709be67e4fd53d5ce0eee331fdf7da4c0e90fefaada8d19923a737ec913b52",
+    "IN-01": "8b40eb7f245175ca47120e7a7ddd47300267d8bf90a974c3d8617cb08145e0a2",
+    "IN-02": "7a5634a377fa731a4d73f17641ef35410b898b311a82e64e43b2e35b71cc5f0e",
+    "IN-03": "714f1532c2d9a6d9b8a8318de088e9d9476a257f775b3477885d867e410d26ed",
+    "IN-04": "257240b4a51df372533c738fe7da1f037136e2160e2363dc433e90c3a2637820",
+    "QA-01": "cb697d27bb52babcd87aef38fd171db950fba1b65f07dbe74de5b07ca9e6cb7e",
+    "UI-01": "260e386bf7ef4ae36441bb96074f01a156ccd6096fe4020a201983699fe35c3e",
+    "CAL-01": "cbbd53edb2668cea942d0235e0b6f0d2fdfe9fc8a2611902cf2e741809ae49d6",
+    "QA-02": "cde7098c7317ebead18714db7c9195b38f344c524e509184820a69114498869b",
+    "RULE-01": "277dea1e8c8604f0cc0eb8cd0c4649520e7a0356c3ac2ef3c702535d7c37e99c",
+    "UI-02": "2fc98c2ff074e0fb40d188a10d015d8323f06df4355dfdd065aedcbd557b891f",
+    "UI-03": "1f1c2994d60a0370bede1f4a56d816927c3ca44b6f53f2fc04947ee3434179fe",
+    "REPLAY-01": "a9f97b453915d9bcbc4eb029ce86e0e2632ba66311b156ce809e1fa38eb463ce",
+    "REPLAY-02": "31df4d6f0065a1b53de94bb86472333e7b39c8b6c866e408256a07207cca13b0",
+    "OPT-01": "67fa30e9217e808af9e91a83675412a32ca29a2fa38cb01353135c0d1312c8a7",
+    "CAL-02": "68d643f5da1f2f5a4a180ba5e12714f8e553348a9a890d7abe02e4b0bdf9c85f",
+    "CAL-03": "2cf5830b1e474274798cb08cded206f239f67ee8580506079d31b1926f46705d",
+    "GIT-01": "5902f0e06e42dd0332b38c00d6ec4e9af31ac1ed78f93b8306aa1f46152e2dc1",
+    "UI-04": "6c358f27d17c502b3e0e33c18a889f7aa8b4dffcd096a1cf612e49369d12cfd4",
+    "UI-05": "8ee39db642ce06cb6cc29c84d12bf1060213a9da6226949f00935edd0a85b1eb",
+    "UI-06": "de77dec7bcb90a623a92e9c29dfc0f862ecae213b25c57d1fb9a3e985678fd97",
+    "UI-07": "d2653a19a0096abce79c2613fdb29df9ec11424a1e46320267db8e8198dbe359",
+    "UI-08": "8f4792dc0da68236f7b7a6b57f0f7dca4a7aa655bf80efc3c7544fb5a6828798",
+    "UI-09": "f8c1e711f0553e15d4bfa924bd86234c4716bea6c49f0e8336c9977de921a847",
+    "UI-10": "da3d1221f3d2dca7e5c167fbe6b5c704d7ef6f3579779913f017024dc8c78574",
+    "UI-11": "52b6526d6cfbfb0472ca26310de337c2dacb9afbbff8340bb90f230c634eb472",
+    "QA-03": "f66f31c690341aac133b33c76a07f751da98452cc6fae06b6d2ec543bb8fe734",
+    "DATA-01": "88bc3a52627243885cf2108662d01b08eec5f73ed3354536808e860f5c2d3ba0",
+    "DATA-02": "bd7e9e5f7b1af98e27e23b98ba4e10e24ac3e4733de157364c49756f8bed5e9e",
+    "GIF-01": "59464ad6fa1f92c8337b9be7cbb5fbce6cdff26688250b2adafcca6c48b34368",
+    "GIF-02": "3554663a1930f39e629723f30bfe9b419daa122355be6e65cc834c5689f57bc3",
+    "ART-01": "391222bcb0b807ae4c3da49266dce8cdb10ed00cd892ab7a5e4b8d0f71695ee4",
+    "ART-02": "1e1b3a27a36efcfeda2281db4c2fa815280e16d5d4f2599762609377aaea692d",
+    "REC-01": "2655474b23f52492c6917206b6a3499f63cdca11520aac37770832cc809475a4"
+  },
+  "checks": [
+    {
+      "id": "PLAN",
+      "command": "python3 tools/work.py check",
+      "started_at": "2026-12-31T11:02:30Z",
+      "status": "passed",
+      "exit": 0,
+      "log_sha256": "063cf2bd3c483cd153edcdf96aeda3ed3bac8280ffd6cfd9b4c760ba92f62a2d",
+      "elapsed_ms": 180,
+      "summary": {}
+    },
+    {
+      "id": "TOOLS",
+      "command": "python3 -m unittest discover -s tests -p 'test_*.py' -v",
+      "started_at": "2026-12-31T11:02:30Z",
+      "status": "passed",
+      "exit": 0,
+      "log_sha256": "70ffe84fbcbadf745215dd77c44a8076a7638f472a82fc8c0d55fe14797faf5c",
+      "elapsed_ms": 1567,
+      "summary": {
+        "passed": 30
+      }
+    },
+    {
+      "id": "RUST",
+      "command": "cargo test --locked --workspace",
+      "started_at": "2026-12-31T11:02:32Z",
+      "status": "passed",
+      "exit": 0,
+      "log_sha256": "758320baae7408a51b141b728e11e234370f5d0469f2510ac41be450799f2c27",
+      "elapsed_ms": 19957,
+      "summary": {
+        "passed": 283
+      }
+    },
+    {
+      "id": "WEB",
+      "command": "node --test --test-reporter=tap tests/grid-animation.test.mjs tests/grid-gif.test.mjs tests/grid-mana.test.mjs tests/grid-portraits.test.mjs tests/grid-video.test.mjs tests/icons.test.mjs tests/labels.test.mjs tests/media-drop.test.mjs tests/opening-candidates.test.mjs tests/opening-recognition.test.mjs tests/replay-comparison.test.mjs tests/replay.test.mjs tests/round-data.test.mjs tests/round-example.test.mjs tests/round-extraction.test.mjs tests/round-grid.test.mjs tests/round-motion.test.mjs tests/round-occlusion.test.mjs tests/round-playback.test.mjs tests/round-recovery.test.mjs tests/round-resample.test.mjs tests/timeline.test.mjs tests/trace.test.mjs tests/vision.test.mjs",
+      "started_at": "2026-12-31T11:02:52Z",
+      "status": "passed",
+      "exit": 0,
+      "log_sha256": "1861fd8ddd020f8549b7d1f48c430c485cb0149311c0a7e30714906335d56c4c",
+      "elapsed_ms": 18501,
+      "summary": {
+        "passed": 137
+      }
+    },
+    {
+      "id": "INDEX",
+      "command": "node tools/check_recordings.mjs",
+      "started_at": "2026-12-31T11:03:10Z",
+      "status": "passed",
+      "exit": 0,
+      "log_sha256": "96486adbda2a870eac0d38be2a4e359ffc6fe3f923e03b66b6135897d758f807",
+      "elapsed_ms": 127,
+      "summary": {
+        "sources": 5,
+        "clips": 11,
+        "rounds": 27,
+        "outcomes": 26,
+        "damage_entries": 109,
+        "visible_ends": 24,
+        "timed": 23,
+        "holdout_rounds": 7,
+        "max_start_offset_ms": 667,
+        "cases": 4,
+        "timed_cases": 1,
+        "health_actors": 9,
+        "health_readings": 135,
+        "measured": 0,
+        "frames": 0,
+        "extra": 0
+      }
+    },
+    {
+      "id": "FMT",
+      "command": "cargo fmt --all -- --check",
+      "started_at": "2026-12-31T11:03:11Z",
+      "status": "passed",
+      "exit": 0,
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "elapsed_ms": 389,
+      "summary": {}
+    },
+    {
+      "id": "LINT",
+      "command": "cargo clippy --workspace --locked --all-targets -- -D warnings",
+      "started_at": "2026-12-31T11:03:11Z",
+      "status": "passed",
+      "exit": 0,
+      "log_sha256": "ba0360a3532545a14dcf1db5e0ab7818c2d5205b2404360c31d9d1d3279b7fd7",
+      "elapsed_ms": 2001,
+      "summary": {}
+    },
+    {
+      "id": "BUILD",
+      "command": "cargo build --locked --release",
+      "started_at": "2026-12-31T11:03:13Z",
+      "status": "passed",
+      "exit": 0,
+      "log_sha256": "7a7bb64a28cdda9b91e6e27f41be455104d929b5d7ad6dd5beca75fc5a47f1f4",
+      "elapsed_ms": 126,
+      "summary": {}
+    },
+    {
+      "id": "STUDIO",
+      "command": "python3 tools/check_studio.py",
+      "started_at": "2026-12-31T11:03:13Z",
+      "status": "passed",
+      "exit": 0,
+      "log_sha256": "dc0879d694c24273594294edfd4b65eb47a330834e28f8135542ccbab6df1c44",
+      "elapsed_ms": 4067,
+      "summary": {
+        "profile_presets": 12,
+        "pairs": 1000
+      }
+    },
+    {
+      "id": "GAPS",
+      "command": "python3 tools/check_inputs.py",
+      "started_at": "2026-12-31T11:03:17Z",
+      "status": "passed",
+      "exit": 0,
+      "log_sha256": "70386082227b38f314e50cc8f6b14bcf241ea415dbf18552f51cc158ea2b1e2e",
+      "elapsed_ms": 1296,
+      "summary": {
+        "tested": 102,
+        "need_context": [
+          "comeback_story",
+          "deathbringer",
+          "early_learnings",
+          "forever_burning_brighter",
+          "gathering_storm",
+          "investment_strategy",
+          "investment_strategy_ii",
+          "pain_into_passion",
+          "we_stick_together"
+        ],
+        "verified": [
+          "gambler_gold",
+          "collab",
+          "fourcing",
+          "investment_strategy"
+        ],
+        "open": {}
+      }
+    },
+    {
+      "id": "CAL",
+      "command": "python3 tools/compare_calibration.py",
+      "started_at": "2026-12-31T11:03:18Z",
+      "status": "passed",
+      "exit": 0,
+      "log_sha256": "7276cb2ee121aa95a6b21ccf9a317e297036012951d8e3a4b0b63194bdddcce3",
+      "elapsed_ms": 1662,
+      "summary": {
+        "ordinary": 4,
+        "with_post_match": {
+          "jcc-19.4": {
+            "total_runs": 1280,
+            "comparison": {
+              "matches": 5,
+              "majority_correct": 4,
+              "no_majority": 0,
+              "scheduled_matches": 1,
+              "always_board_brier": 0.8,
+              "always_opponent_brier": 1.2,
+              "even_brier": 0.5
+            },
+            "mean_brier": 0.4,
+            "duration_mae_ms": {
+              "count": 3,
+              "mean": 2714.1927083333335
+            },
+            "damage_mae": {
+              "count": 11,
+              "mean": 122.08735795454545
+            },
+            "health_mae_pp": {
+              "count": 135,
+              "mean": 9.472014230411212
+            },
+            "health_match_mae_pp": {
+              "count": 5,
+              "mean": 7.5889990843132695
+            }
+          },
+          "tft-19.1c": {
+            "total_runs": 1280,
+            "comparison": {
+              "matches": 5,
+              "majority_correct": 4,
+              "no_majority": 0,
+              "scheduled_matches": 1,
+              "always_board_brier": 0.8,
+              "always_opponent_brier": 1.2,
+              "even_brier": 0.5
+            },
+            "mean_brier": 0.4,
+            "duration_mae_ms": {
+              "count": 3,
+              "mean": 2748.046875
+            },
+            "damage_mae": {
+              "count": 11,
+              "mean": 134.9424715909091
+            },
+            "health_mae_pp": {
+              "count": 135,
+              "mean": 8.80194306186784
+            },
+            "health_match_mae_pp": {
+              "count": 5,
+              "mean": 7.133449901090687
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "CATALOG",
+      "command": "python3 tools/catalog.py --check --source-dir '<source_dir>'",
+      "started_at": "2026-12-31T11:03:20Z",
+      "status": "passed",
+      "source_files": {
+        "chess.js": "a607afc6f35917492e39f48be48a77ae3a1457e9a86142fd0f1f155d13250058",
+        "equip.js": "741d13fc4aa77026830ecf8c25067292c6bedc5ca1e2211d2486ac06f4dd5222",
+        "job.js": "bef2194a7706058cdb8d5911ea6501d739d5d0ec31b95a76e9de6b896402505f",
+        "race.js": "2d36a0d6798c224cdaa4c174d8a6858195e8c91535cbd262721634b592ecda50"
+      },
+      "exit": 0,
+      "log_sha256": "ef00df979f8be8cf1ff74e2bddf7614946c5db2ef0f000d91b52666eae07f8aa",
+      "elapsed_ms": 130,
+      "summary": {}
+    },
+    {
+      "id": "REPORTS",
+      "command": "node tools/check_recordings.mjs --reports '<reports>'",
+      "started_at": "2026-12-31T11:03:20Z",
+      "status": "passed",
+      "exit": 0,
+      "log_sha256": "cc324fe372ba99e666c95a9315c1f4cc14d98705c643e761eb8e709f6ba30d03",
+      "elapsed_ms": 126,
+      "summary": {
+        "sources": 5,
+        "clips": 11,
+        "rounds": 27,
+        "outcomes": 26,
+        "damage_entries": 109,
+        "visible_ends": 24,
+        "timed": 23,
+        "holdout_rounds": 7,
+        "max_start_offset_ms": 667,
+        "cases": 4,
+        "timed_cases": 1,
+        "health_actors": 9,
+        "health_readings": 135,
+        "measured": 27,
+        "frames": 8790,
+        "extra": 58
+      }
+    },
+    {
+      "id": "MEDIA",
+      "command": "node tools/check_recordings.mjs --media '<media>'",
+      "started_at": "2026-12-31T11:03:20Z",
+      "status": "passed",
+      "exit": 0,
+      "log_sha256": "cc324fe372ba99e666c95a9315c1f4cc14d98705c643e761eb8e709f6ba30d03",
+      "elapsed_ms": 107675,
+      "summary": {
+        "sources": 5,
+        "clips": 11,
+        "rounds": 27,
+        "outcomes": 26,
+        "damage_entries": 109,
+        "visible_ends": 24,
+        "timed": 23,
+        "holdout_rounds": 7,
+        "max_start_offset_ms": 667,
+        "cases": 4,
+        "timed_cases": 1,
+        "health_actors": 9,
+        "health_readings": 135,
+        "measured": 27,
+        "frames": 8790,
+        "extra": 58
+      }
+    }
+  ],
+  "finished_at": "2026-12-31T11:05:08Z"
+}

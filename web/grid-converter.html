@@ -177,6 +177,12 @@
             <svg><use href="#save" /></svg>下载 GIF 动图
           </button>
           <div id="done" role="status" hidden><span id="size"></span><a id="again" download>再次保存</a></div>
+          <details id="opening-review" hidden>
+            <summary>开局校对 <span id="opening-count"></span></summary>
+            <p class="muted">点候选即可填入。匹配分仅供排序，校对会辅助本录像较晚的回合。</p>
+            <div id="opening-cards"></div>
+            <button type="button" id="reviewed-json" class="link">保存校对副本</button>
+          </details>
           <div class="readings">
             <div class="tablehead">
               <h3>当前画面</h3>

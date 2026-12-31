@@ -21,7 +21,9 @@ fn page() -> String {
                 "\n",
                 include_str!("../../web/round-view.css"),
                 "\n",
-                include_str!("../../web/icon-picker.css")
+                include_str!("../../web/icon-picker.css"),
+                "\n",
+                include_str!("../../web/opening-choices.css")
             ),
         )
         .replace("/*__PORTRAITS__*/", art::bundled_portraits_json())
@@ -35,6 +37,7 @@ fn page() -> String {
                 include_str!("../../web/shared.js"),
                 include_str!("../../web/vision.mjs"),
                 include_str!("../../web/opening-labels.mjs"),
+                include_str!("../../web/opening-choices.mjs"),
                 include_str!("../../web/round-example.mjs"),
                 include_str!("../../web/round-grid.mjs"),
                 include_str!("../../web/round-data.mjs"),
@@ -74,7 +77,9 @@ fn grid_page() -> String {
             concat!(
                 include_str!("../../web/grid-converter.css"),
                 "\n",
-                include_str!("../../web/icon-picker.css")
+                include_str!("../../web/icon-picker.css"),
+                "\n",
+                include_str!("../../web/opening-choices.css")
             ),
         )
         .replace(
@@ -90,6 +95,7 @@ fn grid_page() -> String {
                 include_str!("../../web/icon-picker.mjs"),
                 include_str!("../../web/vision.mjs"),
                 include_str!("../../web/opening-labels.mjs"),
+                include_str!("../../web/opening-choices.mjs"),
                 include_str!("../../web/round-example.mjs"),
                 include_str!("../../web/round-grid.mjs"),
                 include_str!("../../web/round-data.mjs"),

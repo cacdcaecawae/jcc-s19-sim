@@ -150,12 +150,36 @@ test('a single noisy measurement cannot establish the first disagreement', () =>
   assert.equal(split([state(500), state(1000)]), null);
 });
 
-test('the reference library contains only non-spatial color bins and class labels', () => {
-  for (const [kind, entries] of Object.entries(openingColors)) {
+test('reference vectors are quantized, stripped of pixels and generated exclusively from debug matches', () => {
+  const split = JSON.parse(readFileSync(new URL('../data/splits.json', import.meta.url)));
+  const { sources, unit, gear } = openingColors;
+  const extra = JSON.parse(readFileSync(new URL('../tools/opening_exemplars.json', import.meta.url)));
+  assert.equal(unit.length, 20 + extra.unit.length);
+  assert.equal(gear.length, 3 + extra.gear.length);
+  assert.equal(sources.length, 4 + extra.sources.length);
+  assert.equal(unit.filter((p) => p.ref < 4).length, 20);
+  assert.equal(gear.filter((p) => p.ref < 4).length, 3);
+  assert(new Set(unit.map((p) => p.id)).size >= 36);
+  assert(new Set(gear.map((p) => p.id)).size >= 23);
+  assert.deepEqual(
+    sources.slice(0, 4).map((s) => s.clip),
+    ['A', 'X', 'Y', 'Y']
+  );
+  for (const { match, clip, stage } of sources) {
+    const m = split.matches.find((r) => r.match_id === match);
+    assert.equal(m.prediction_split, 'debug');
+    assert.equal(m.rounds.find((r) => r.clip === clip && r.stage === stage).purpose, 'debug');
+  }
+  assert.doesNotMatch(JSON.stringify(openingColors), /cola06|"H"|"I"|data:image|timed_items|damage|outcome/);
+  for (const [kind, entries] of Object.entries({ unit, gear })) {
     for (const e of entries) {
-      assert.deepEqual(Object.keys(e).sort(), kind === 'unit' ? ['id', 'key', 'star'] : ['id', 'key']);
-      assert.equal(e.key.length, 40);
-      assert(e.key.every((n) => Number.isInteger(n) && n >= 0 && n <= 100));
+      assert.deepEqual(
+        Object.keys(e).sort(),
+        kind === 'unit' ? ['id', 'key', 'ref', 'star'] : ['id', 'key', 'ref']
+      );
+      assert(sources[e.ref]);
+      assert.equal(e.key.length, kind === 'unit' ? 304 : 256);
+      assert(e.key.every((n) => Number.isInteger(n) && Math.abs(n) <= 120));
     }
   }
 });
@@ -232,9 +256,10 @@ test('refine the clock before sampling the opening, preserve ambiguous or hidden
 test('appearance labels need evidence, respect user corrections, and point to the missing field', () => {
   const u = openingColors.unit[0],
     g = openingColors.gear[0];
-  const colors = { unit: [u], gear: [g] };
+  const colors = { ...openingColors, unit: [u], gear: [g] };
+  const panel = colors.stats.find((s) => s.id === u.id);
   const choose = (bar, p) => R.suggestOpening(bar, p, Vision, colors, new Set([u.id]), new Set([g.id]));
-  const raw = { ...one, star: u.star, slots: 1, keys: { unit: u.key, gear: [g.key] } };
+  const raw = { ...one, star: u.star, slots: 1, hp_estimate: panel.hp[u.star-1], mana_fill: panel.start / (panel.cap || 1), keys: { unit: u.key, gear: [g.key] } };
   const empty = { ...raw, hero: null };
   const known = choose(raw, empty);
   assert.equal(known.hero, u.id);

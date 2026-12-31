@@ -270,7 +270,7 @@ function empty(text) {
 }
 const artLibrary = LocalIcons.create(IconCatalog);
 if (typeof bundledPortraits !== 'undefined' && Array.isArray(bundledPortraits)) {
-  artLibrary.loadBundled(bundledPortraits, () => {}, { decode: false });
+  artLibrary.loadBundled(bundledPortraits);
 }
 function artTag(kind, id, fallback = '') {
   const uri = artLibrary.uri(kind, id);

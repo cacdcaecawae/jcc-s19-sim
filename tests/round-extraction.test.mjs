@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -20,7 +20,7 @@ test('the CLI exposes a separate trajectory mode without changing legacy frame e
   assert.match(text, /--frames/);
 });
 
-test('CLI extraction loads only numeric first-frame labels and independently projects existing measurements', async () => {
+test('CLI extraction ignores H tutorial ids and independently projects existing measurements', async () => {
   const { first, samples, step, result } = structuredClone(example);
   const round = { ...result, flags: [], end_range_ms: null };
   const frames = [
@@ -32,14 +32,14 @@ test('CLI extraction loads only numeric first-frame labels and independently pro
   assert.equal(recording.schema, 'jcc-recording/1');
   assert.equal(data.schema, 'jcc-round-trace/1');
   assert.equal(data.source, 'recording');
-  assert.equal(data.start_ms, 47718);
-  assert.equal(data.roster[0].hero, 2567);
+  assert.equal(data.start_ms, 47750);
+  assert(data.roster.every((p) => p.hero === null));
   assert.equal(data.roster[0].hero, data.roster[1].hero);
   assert.equal(data.coverage.window, 203);
   assert.equal(data.coverage.hp_read, 201);
   assert.equal(data.frames.find((f) => f.at_ms === 8000).units[1].hp_pct, null);
   assert.equal(data.frames.find((f) => f.at_ms === 8000).units[1].at, 'D5');
-  assert.equal(data.frames.at(-1).at_ms, 27469);
+  assert.equal(data.frames.at(-1).at_ms, 27468);
   assert(data.coverage.failed_rereads > 0);
   assert.doesNotMatch(JSON.stringify(recording), /"keys"|"file"|"prediction"|"actorIds"/);
 });
@@ -168,4 +168,28 @@ test('FFmpeg end-to-end at 8 fps keeps the 1 s start and measures the 3 s occlus
   assert.equal(old.fps, 3);
   assert.equal(old.frames.length, 9);
   assert.equal(old.file, 'diagnostic-only.mkv');
+  assert(!('opening_candidates' in data));
+
+  const out = fileURLToPath(new URL('../out/', import.meta.url));
+  mkdirSync(out, { recursive: true });
+  const crops = mkdtempSync(join(out, 'synthetic-crops-'));
+  t.after(() => rmSync(crops, { recursive: true, force: true }));
+  const dumped = run('--dump-crops', crops);
+  const manifest = JSON.parse(readFileSync(join(crops, 'manifest.json'), 'utf8'));
+  assert.equal(manifest.schema, 'opening-candidates/1');
+  const [row] = manifest.rounds;
+  assert.equal(row.start_ms, 1000);
+  assert.equal(row.source_ms, 1000);
+  assert.equal(row.bars.length, 3);
+  assert.deepEqual(dumped.rounds[0].roster, data.roster);
+  assert.equal(dumped.rounds[0].opening_candidates.length, 3);
+  row.bars[0].candidates = [{ heroId: 1554, score: 0.99 }];
+  const reply = join(dir, 'reply.json');
+  writeFileSync(reply, JSON.stringify(manifest));
+  const injected = run('--candidates', reply).rounds[0];
+  const [first] = injected.opening_candidates;
+  assert(first.candidates.some((c) => c.heroId === 1554 && c.reason.includes('本地模型')));
+  // An unmarked, featureless meter gives no numerical evidence.
+  assert.equal(injected.roster[0].hero, null);
+  assert.doesNotMatch(JSON.stringify(injected), /\.png|"keys"|unit_crop|item_crops/);
 });

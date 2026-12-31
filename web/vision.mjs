@@ -90,30 +90,45 @@ export const Vision = (() => {
   // of the lane was obscured. Only this image determines the percentage.
   function trackedFill({ data, width: w, height: h }, { side, x, y, width }) {
     if (
-      ![x, y, width, w, h].every(Number.isInteger) || width < 24 || width > 160 ||
-      !['board', 'opponent'].includes(side) || data?.length !== w * h * 4
-    ) return null;
+      ![x, y, width, w, h].every(Number.isInteger) ||
+      width < 24 ||
+      width > 160 ||
+      !['board', 'opponent'].includes(side) ||
+      data?.length !== w * h * 4
+    )
+      return null;
     const scale = width / 62;
     const dy = Math.max(1, round(scale));
     if (x < dy || x + width + dy >= w || y < 7 * scale || y + 11 * scale >= h) return null;
     const pixel = (col, row) => {
       const k = 4 * ((y + row) * w + x + col);
-      const r = data[k], g = data[k + 1], b = data[k + 2];
+      const r = data[k],
+        g = data[k + 1],
+        b = data[k + 2];
       if (healthColor(r, g, b, side === 'board')) return 1;
       if (r + g + b < 216 && Math.max(r, g, b) < 128) return -1;
       return 0;
     };
     // Retain the dark frame, lane separator and end caps as independent
     // checks against spells, backgrounds and another unit's adjacent bar.
-    for (const band of [[-6, -5, -4], [3, 4, 5], [8, 9, 10]]) {
-      if (!band.some((offset) => {
-        let dark = 0;
-        for (let i = 0; i < width; i++) if (pixel(i, round(offset * scale)) === -1) dark++;
-        return dark >= width * 0.68;
-      })) return null;
+    for (const band of [
+      [-6, -5, -4],
+      [3, 4, 5],
+      [8, 9, 10],
+    ]) {
+      if (
+        !band.some((offset) => {
+          let dark = 0;
+          for (let i = 0; i < width; i++) if (pixel(i, round(offset * scale)) === -1) dark++;
+          return dark >= width * 0.68;
+        })
+      )
+        return null;
     }
     const vote = (i) => {
-      const a = pixel(i, -dy), b = pixel(i, 0), c = pixel(i, dy);
+      const a = pixel(i, -dy),
+        b = pixel(i, 0),
+        c = pixel(i, dy);
       return a === b || a === c ? a : b === c ? b : 0;
     };
     if (vote(-dy) !== -1 || vote(width) !== -1) return null;
@@ -124,7 +139,9 @@ export const Vision = (() => {
     // An obscured boundary cannot yield even an approximate measurement.
     if (lane.slice(end, end + 2 * dy).some((p) => p !== -1)) return null;
     if (lane[end - 2] !== 1 || lane[end - 3] !== 1) return null;
-    let hits = 0, gap = 0, dark = 0;
+    let hits = 0,
+      gap = 0,
+      dark = 0;
     for (const p of lane.slice(0, end)) {
       if (p === 1) hits++;
       gap = p === 1 ? 0 : gap + 1;
@@ -527,7 +544,8 @@ export const Vision = (() => {
     for (const [row, level] of point.baseY.entries()) {
       const col = (point.x - dx - centers[row]) / pitches[row] + 3;
       const x = clamp(round(col), 0, 6);
-      const height = (point.baseY[Math.min(7, row + 1)] - point.baseY[Math.max(0, row - 1)]) /
+      const height =
+        (point.baseY[Math.min(7, row + 1)] - point.baseY[Math.max(0, row - 1)]) /
         (row === 0 || row === 7 ? 1 : 2);
       const distance = Math.hypot(col - x, (point.y - dy - level) / height);
       choices.push({ cell: row * 7 + x, distance });
@@ -542,7 +560,8 @@ export const Vision = (() => {
   // a close second choice when both of its neighbors agree on the local grid.
   function projectFormation(bars, w, clock, h) {
     const grid = bars.map((b) => gridEstimate(b, w, clock, h));
-    const occupied = new Map(), claims = new Map();
+    const occupied = new Map(),
+      claims = new Map();
     // Rows 0..3 and 4..7 are distinct even if the two cell names are identical.
     const key = (row, column) => row * 7 + column;
     for (const [i, p] of grid.entries()) {
@@ -556,12 +575,15 @@ export const Vision = (() => {
       const id = key(row, column);
       if (!p.cell.at || (bars[i].fill ?? 1) <= 0.65 || occupied.has(id) || Math.abs(column) === 3) continue;
       if (Math.abs(p.first.row - row) !== 1 || dist > 1.65 || dist - p.first.dist > 0.8) continue;
-      const left = occupied.get(id - 1), right = occupied.get(id + 1);
+      const left = occupied.get(id - 1),
+        right = occupied.get(id + 1);
       if (!left || !right) continue;
-      const pitch = pitches[row], gap = Math.abs(p.baseY[row] - p.baseY[p.first.row]);
+      const pitch = pitches[row],
+        gap = Math.abs(p.baseY[row] - p.baseY[p.first.row]);
       if (Math.abs(right.x - left.x - 2 * pitch) > 0.24 * pitch) continue;
       if (Math.abs(p.x - (left.x + right.x) / 2) > 0.14 * pitch) continue;
-      if (Math.abs(left.y - right.y) > 0.23 * gap || Math.abs(p.y - (left.y + right.y) / 2) > 0.74 * gap) continue;
+      if (Math.abs(left.y - right.y) > 0.23 * gap || Math.abs(p.y - (left.y + right.y) / 2) > 0.74 * gap)
+        continue;
       claims.set(id, claims.has(id) ? null : { i, at });
     }
     // Apply at the end so a correction cannot become an anchor for another one.
@@ -613,6 +635,30 @@ export const Vision = (() => {
     }
     return slots;
   }
+  // Subpixel scaling can hide the first border. Use the measured bar
+  // width (as in regions) and require the original edge test to find a
+  // pair of contiguous boxes over an entire 2×3 or 3×2 patch of offsets.
+  // One rectangle, a single good offset, or a possible third icon cannot
+  // trigger a correction. Never move the bar or borrow a later reading.
+  function openingSlots(image, bar, s) {
+    const slots = itemSlots(image, bar, s);
+    if (slots >= 2 || bar.fill <= 0.65 || bar.width < 54) return slots;
+    let previous = 0,
+      earlier = 0;
+    for (let dx = -2; dx <= 2; dx++) {
+      let column = 0;
+      for (let dy = -2; dy <= 2; dy++) {
+        const n = itemSlots(image, { x: bar.x + dx, y: bar.y + dy }, bar.width / 62);
+        if (n === 2) column |= 1 << (dy + 2);
+      }
+      const both = previous & column,
+        three = both & earlier;
+      if (both & (both >> 1) & (both >> 2) || three & (three >> 1)) return 2;
+      earlier = previous;
+      previous = column;
+    }
+    return slots;
+  }
   function readStage(image, c) {
     if (!c) return null;
     const phone = compact(image.width, image.height);
@@ -650,26 +696,55 @@ export const Vision = (() => {
   }
   // Independent of HP notch detection. A dark, readable strip can mean zero.
   // A covered strip, missing frame, or blue background must stay unknown.
-  function manaFill({ data: d, width: w, height: h }, { x, y, width }) {
-    if (![x, y, width, w, h].every(Number.isInteger) || width < 12 || width > 200 ||
-        x < 0 || y < 0 || x + width > w || d?.length !== w * h * 4) return null;
+  function manaFill({ data: d, width: w, height: h }, { x, y, width }, openingOnly = false) {
+    if (
+      ![x, y, width, w, h].every(Number.isInteger) ||
+      width < 12 ||
+      width > 200 ||
+      x < 0 ||
+      y < 0 ||
+      x + width > w ||
+      d?.length !== w * h * 4
+    )
+      return null;
     const s = width / 62;
     if (y + round(10 * s) >= h) return null;
-    const dark = (i) => d[i] + d[i + 1] + d[i + 2] < 245 && Math.max(d[i], d[i+1], d[i+2]) < 142;
+    const dark = (i) => d[i] + d[i + 1] + d[i + 2] < 245 && Math.max(d[i], d[i + 1], d[i + 2]) < 142;
     const at = (j, dy) => 4 * ((y + round(dy * s)) * w + x + j);
-    const edge = [8, 9, 10].some(dy => {
+    const edge = [8, 9, 10].some((dy) => {
       let count = 0;
       for (let j = 0; j < width; j++) if (dark(at(j, dy))) count++;
       return count >= width * 0.64;
     });
     if (!edge) return null;
-    let last = -1, obscured = 0, firstCover = width;
+    let last = -1,
+      obscured = 0,
+      firstCover = width;
+    // The dark end cap can desaturate a whole compression block, making
+    // a short starting meter look empty. A disconnected blue object must
+    // never count. Require two cyan rows all the way from the left, then
+    // a continuous double row passing the usual full colour check.
+    let prefix = openingOnly,
+      solid = 0;
     for (let j = 0; j < width; j++) {
-      let blue = 0, background = 0;
+      let blue = 0,
+        cyan = 0,
+        background = 0;
       for (let dy = 4; dy <= 7; dy++) {
-        const i = at(j, dy), r = d[i], g = d[i+1], b = d[i+2];
-        if (b > 100 && b-r >= 55 && g > r+14 && b >= g-12) blue++;
+        const i = at(j, dy),
+          r = d[i],
+          g = d[i + 1],
+          b = d[i + 2];
+        const hue = b > 100 && g > r + 14 && b >= g - 12;
+        if (hue) cyan++;
+        if (hue && b - r >= 55) blue++;
         else if (dark(i)) background++;
+      }
+      if (prefix && j && last < 0) {
+        if (cyan < 2 || (!solid && j > round(8 * s))) prefix = false;
+        else if (blue >= 2) {
+          if (++solid >= Math.max(6, round(6 * s))) last = j;
+        } else if (solid) prefix = false;
       }
       if (blue && j - last <= Math.max(3, round((last < 0 ? 6 : 3) * s))) last = j;
       else if (!blue && background < 2) {
@@ -683,9 +758,9 @@ export const Vision = (() => {
   // In the supported HUD skins, one narrow black notch corresponds to
   // approximately 300 HP. Use several notch positions to reduce pixel noise.
   // Keep this a measurement, never a server-side combat rule.
-  function gauge(image, b) {
+  function gauge(image, b, openingOnly = false) {
     const { width: w, data: d } = image;
-    const mana_fill = manaFill(image, b);
+    const mana_fill = manaFill(image, b, openingOnly);
     if (b.fill < 0.64) return { hp_estimate: null, mana_fill };
     const s = b.width / 62;
     const lum = [],
@@ -727,8 +802,8 @@ export const Vision = (() => {
     }
     return { hp_estimate: hp, mana_fill };
   }
-  // Non-invertible colour statistics from a region of interest. No icon or
-  // image crops are saved. The optional user library only stores these bins.
+  // Legacy colour bins remain readable by older offline callers. New opening
+  // and score paths use spatial descriptors and never mix the two formats.
   function fingerprint({ data: d, width: w, height: h }, cx, cy, rx, ry) {
     const freq = Array(40).fill(0);
     let seen = 0;
@@ -754,14 +829,228 @@ export const Vision = (() => {
       }
     return seen < 150 ? null : freq.map((v) => round(100 * Math.sqrt(v / seen)));
   }
-  function signatures(image, b) {
+  // 8 x 8 spatial moments, not pixels. Remove each channel's mean and
+  // normalise its energy before quantising. A noise floor avoids amplifying
+  // near-grey compression noise. Gradients are computed on the pooled cells.
+  function spatial(image, cx, cy, width, height = width, body = false) {
+    const { data, width: w, height: h } = image;
+    const x0 = cx - width / 2,
+      y0 = cy - height / 2;
+    if (!(width >= 6 && height >= 6 && x0 >= 0 && y0 >= 0 && x0 + width <= w && y0 + height <= h))
+      return null;
+    const y = [],
+      u = [],
+      v = [],
+      gradient = [],
+      color = Array(48).fill(0);
+    const n = Math.min(5, Math.max(2, round(Math.min(width, height) / 8)));
+    for (let row = 0; row < 8; row++) {
+      for (let col = 0; col < 8; col++) {
+        let red = 0,
+          green = 0,
+          blue = 0;
+        for (let dy = 0; dy < n; dy++) {
+          const py = Math.floor(y0 + ((row + (dy + 0.5) / n) * height) / 8);
+          for (let dx = 0; dx < n; dx++) {
+            const px = Math.floor(x0 + ((col + (dx + 0.5) / n) * width) / 8);
+            const i = (py * w + px) * 4;
+            red += data[i];
+            green += data[i + 1];
+            blue += data[i + 2];
+            if (!body) continue;
+            const r = data[i],
+              g = data[i + 1],
+              b = data[i + 2];
+            const hi = Math.max(r, g, b),
+              span = hi - Math.min(r, g, b);
+            const offset = row < 4 ? 0 : 24;
+            const sat = clamp((span - 12) / 45, 0, 1);
+            color[offset + Math.floor(hi / 64)] += 1 - sat;
+            if (!sat) continue;
+            const hue =
+              hi === r ? ((g - b) / span + 6) % 6 : hi === g ? (b - r) / span + 2 : (r - g) / span + 4;
+            const index = (hue * 10) / 6,
+              bucket = Math.floor(index);
+            const band = offset + (hi < 134 ? 4 : 14);
+            color[band + (bucket % 10)] += sat * (1 - (index - bucket));
+            color[band + ((bucket + 1) % 10)] += sat * (index - bucket);
+          }
+        }
+        const k = n * n;
+        y.push((red + 2 * green + blue) / (4 * k));
+        u.push((red - green) / k);
+        v.push((blue - (red + green) / 2) / k);
+      }
+    }
+    for (let i = 0; i < y.length; i++) {
+      const dx = y[i % 8 === 7 ? i : i + 1] - y[i % 8 === 0 ? i : i - 1];
+      const dy = y[i >= 56 ? i : i + 8] - y[i < 8 ? i : i - 8];
+      gradient.push(Math.hypot(dx, dy));
+    }
+    const key = [];
+    let energy = 0;
+    for (const channel of [y, u, v, gradient]) {
+      const mean = average(channel);
+      const length = Math.sqrt(channel.reduce((s, a) => s + (a - mean) ** 2, 0));
+      if (channel !== gradient) energy += length;
+      const scale = (channel === y ? 120 : channel === gradient ? 65 : 80) / Math.max(80, length);
+      for (const a of channel) key.push(round((a - mean) * scale));
+    }
+    if (energy < 96) return null;
+    if (body) for (const value of color) key.push(round(100 * Math.sqrt(value / (32 * n * n))));
+    return key;
+  }
+  function iconKey(image, fraction = 0.8) {
+    return spatial(image, image.width / 2, image.height / 2, Math.min(image.width, image.height) * fraction);
+  }
+  function alignments(image, x, y, size, outer = false) {
+    const keys = [spatial(image, x, y, size)];
+    for (let i = -1; i <= 1; i++)
+      for (let j = -1; j <= 1; j++) if (i || j) keys.push(spatial(image, x + i, y + j, size));
+    // Allow a second pixel of decoder jitter only for large enough item
+    // crops. The centre and first ring retain their original ordering.
+    if (outer && size >= 14)
+      for (let i = -2; i <= 2; i++)
+        for (let j = -2; j <= 2; j++)
+          if (Math.abs(i) === 2 || Math.abs(j) === 2) keys.push(spatial(image, x + i, y + j, size));
+    return keys;
+  }
+  function regions(b) {
     const s = b.width / 62;
     return {
-      unit: fingerprint(image, b.x + b.width * 0.5, b.y + (b.slots ? 59 : 40) * s, 19 * s, 23 * s),
-      gear: Array.from({ length: b.slots }, (_, i) =>
-        fingerprint(image, b.x + (3 + 24 * i) * s, b.y + 22 * s, 8 * s, 8 * s)
-      ),
+      unit: { x: b.x + b.width * 0.5, y: b.y + (b.slots ? 59 : 40) * s, width: 40 * s, height: 48 * s },
+      gear: Array.from({ length: b.slots }, (_, i) => ({
+        x: b.x + (3 + 24 * i) * s,
+        y: b.y + 22 * s,
+        width: 16 * s,
+        height: 16 * s,
+      })),
     };
+  }
+  function signatures(image, b) {
+    const { unit, gear } = regions(b);
+    const shifts = gear.map((r) => alignments(image, r.x, r.y, r.width, true));
+    return {
+      unit: spatial(image, unit.x, unit.y, unit.width, unit.height, true),
+      gear: shifts.map((keys) => keys[0]),
+      shifts,
+    };
+  }
+  function cosine(a, b, start, end) {
+    let dot = 0,
+      aa = 0,
+      bb = 0;
+    for (let i = start; i < end; i++) {
+      dot += a[i] * b[i];
+      aa += a[i] ** 2;
+      bb += b[i] ** 2;
+    }
+    return aa && bb ? clamp(dot / Math.sqrt(aa * bb), -1, 1) : 0;
+  }
+  // The HUD can sit higher on a short model. Compare only the overlapping
+  // cells, re-centering each channel there. No wrap at row boundaries.
+  function alignedBody(a, b) {
+    let best = 0;
+    for (let dy = -2; dy <= 2; dy++)
+      for (let dx = -2; dx <= 2; dx++) {
+        const count = (8 - Math.abs(dx)) * (8 - Math.abs(dy));
+        for (const mirror of [false, true]) {
+          let aa = 0,
+            bb = 0,
+            ab = 0;
+          for (let channel = 0; channel < 256; channel += 64) {
+            let ax = 0,
+              bx = 0;
+            for (let row = Math.max(0, -dy); row < Math.min(8, 8 - dy); row++) {
+              for (let col = Math.max(0, -dx); col < Math.min(8, 8 - dx); col++) {
+                const x = a[channel + row * 8 + col];
+                const y = b[channel + (row + dy) * 8 + (mirror ? 7 - col - dx : col + dx)];
+                ax += x;
+                bx += y;
+                aa += x * x;
+                bb += y * y;
+                ab += x * y;
+              }
+            }
+            aa -= (ax * ax) / count;
+            bb -= (bx * bx) / count;
+            ab -= (ax * bx) / count;
+          }
+          if (aa < 1 || bb < 1) continue;
+          const penalty = 0.025 * (Math.abs(dx) + Math.abs(dy)) + (mirror ? 0.022 : 0);
+          best = Math.max(best, ab / Math.sqrt(aa * bb) - penalty);
+        }
+      }
+    return best;
+  }
+  function unitSimilarity(a, b, align = true) {
+    if (a?.length !== 304 || b?.length !== 304) return 0;
+    // The two hue distributions survive idle animation better than structure
+    // alone. Centered channels distinguish models on similar coloured boards.
+    const shape = cosine(a, b, 0, 256);
+    const hue = 0.5 * (cosine(a, b, 256, 280) + cosine(a, b, 280, 304));
+    const direct = 0.46 * shape + 0.54 * hue;
+    if (!align || hue < 0.7 || direct >= 0.9) return direct;
+    const aligned = alignedBody(a, b);
+    return aligned >= 0.35 ? Math.max(direct, 0.4 * aligned + 0.6 * hue) : direct;
+  }
+  // The centre is stored first, followed by the eight neighbours in
+  // column-major order. Interpolate half-pixel probes in feature space so
+  // resampling by a decoder does not require another group of pixel reads.
+  function iconProbes(keys) {
+    const probes = (keys.length === 256 ? [keys] : keys).filter((k) => k?.length === 256);
+    if (![9, 25].includes(keys.length) || probes.length < 2) return probes;
+    const grid = [...keys.slice(1, 5), keys[0], ...keys.slice(5, 9)];
+    function blend(...vectors) {
+      if (vectors.some((v) => v?.length !== 256)) return;
+      // Cosine ignores the common scale.
+      probes.push(vectors[0].map((_, i) => vectors.reduce((sum, v) => sum + v[i], 0)));
+    }
+    for (let i = 0; i < 9; i++) {
+      if (i % 3 !== 2) blend(grid[i], grid[i + 1]);
+      if (i < 6) blend(grid[i], grid[i + 3]);
+      if (i < 6 && i % 3 !== 2) blend(grid[i], grid[i + 1], grid[i + 3], grid[i + 4]);
+    }
+    return probes;
+  }
+  function iconMatches(keys, templates) {
+    if (!Array.isArray(keys)) return [];
+    const probes = iconProbes(keys);
+    const best = new Map();
+    for (const { id, key } of templates) {
+      if (key?.length !== 256) continue;
+      for (const k of probes) {
+        const score = cosine(k, key, 0, 256);
+        if (score > (best.get(id) ?? -Infinity)) best.set(id, Math.max(0, score));
+      }
+    }
+    return [...best]
+      .map(([id, score]) => ({ id, score: ratio(score, 1) }))
+      .sort((a, b) => b.score - a.score || a.id - b.id);
+  }
+  function iconSimilarity(a, b) {
+    return a?.length === 256 && b?.length === 256 ? cosine(a, b, 0, 256) : 0;
+  }
+  // For temporal continuity only. If the HUD moved by a pixel, both
+  // centres must match a neighbouring crop in the other frame.
+  function sameSlot(a, b, slot) {
+    const x = a?.gear?.[slot],
+      y = b?.gear?.[slot];
+    if (iconSimilarity(x, y) >= 0.9) return true;
+    const aligned = (probes, key) =>
+      probes?.length >= 9 && iconProbes(probes.slice(0, 9)).some((p) => iconSimilarity(p, key) >= 0.94);
+    return aligned(a?.shifts?.[slot], y) && aligned(b?.shifts?.[slot], x);
+  }
+  // Only for the result panel. Establish a portrait against the whole library
+  // before looking for exactly one friendly actor. Do not break a tie by rank.
+  function scoreActors(rows, members, templates) {
+    const actors = (rows ?? []).map((keys) => {
+      const [a, b] = iconMatches(keys, templates);
+      if (!a || a.score < 0.78 || a.score - (b?.score ?? 0) < 0.1) return null;
+      const matches = members.filter((m) => m.side === 'board' && m.id === a.id);
+      return matches.length === 1 ? matches[0].actor : null;
+    });
+    return actors.map((id) => (actors.filter((other) => other === id).length === 1 ? id : null));
   }
   function identity(key, labels, maxDistance) {
     if (!Array.isArray(key) || !Array.isArray(labels)) return null;
@@ -775,32 +1064,74 @@ export const Vision = (() => {
     if (!first || first[1] > maxDistance || (second && second[1] - first[1] < 0.07)) return null;
     return { id: first[0], distance: ratio(first[1], 1) };
   }
-  function suggest(bar, catalog, stats, stage = '') {
-    if (!bar.hp_estimate) return [];
+  // Compare the *opening* panel only. Subtract a confirmed flat bonus once.
+  // A missing slot is not zero bonus. Keep a wider one-sided upper bound
+  // for unknown equipment and augments, and never let cost alone confirm an id.
+  function suggest(bar, catalog, stats, stage = '', { items = [], bonuses = {}, all = false } = {}) {
+    const worn = items.filter(Boolean);
+    const unknown = worn.length < (bar.slots || 0);
+    const flat = (field) => worn.reduce((n, id) => n + (bonuses[id]?.[field] ?? 0), 0);
+    const equippedHp = flat('hp');
+    // At the reset, the opening HUD can switch from base to equipped HP.
+    // Only a measured rise covering the entire bonus can explain why the
+    // stable median is still a pre-activation reading. Never fit this per id.
+    const beforeHpGain = equippedHp > 0 && bar.pooled >= 3 && bar.hudHpGain >= equippedHp;
+    const hpBonus = beforeHpGain ? 0 : equippedHp,
+      startBonus = flat('start');
+    const haveHp = bar.hp_estimate > 0,
+      haveMana = Number.isFinite(bar.mana_fill);
+    if (!haveHp && !haveMana && !all) return [];
     const scored = [];
     for (const h of catalog) {
       const panel = stats[h.key],
-        hp = panel.hp[bar.star - 1];
+        hp = panel?.hp?.[bar.star - 1];
       if (!hp || hp < 1) continue;
-      const hpError = (bar.hp_estimate - hp) / hp;
-      const manaError =
-        bar.mana_fill == null
-          ? 0
-          : Math.abs(bar.mana_fill - (panel.cap > 0 ? clamp(panel.start / panel.cap, 0, 1) : 0));
-      // Unequipped and item-bearing units have different tolerance bands.
-      // A mix of unknown augments, emblems or special states may invalidate both.
-      if (hpError < -0.085 || hpError > (bar.slots ? 0.43 : 0.13) || manaError > (bar.slots ? 0.48 : 0.2))
-        continue;
+      const hpError = haveHp ? (bar.hp_estimate - hpBonus - hp) / hp : null;
+      const expected = panel.cap > 0 ? clamp((panel.start + startBonus) / panel.cap, 0, 1) : 0;
+      const manaError = haveMana ? Math.abs(bar.mana_fill - expected) : null;
+      const plausible =
+        (hpError == null || (hpError >= -0.085 && hpError <= (unknown ? 0.52 : 0.14))) &&
+        (manaError == null || manaError <= (unknown ? 0.46 : 0.19));
+      if (!plausible && !all) continue;
       const early = Number((stage || '')[0]) === 2;
-      const error =
-        Math.abs(hpError) / (bar.slots ? 0.12 : 0.048) +
-        manaError / (bar.slots ? 0.21 : 0.1) +
-        (early ? Math.max(0, panel.cost - 2) * 0.5 : 0);
-      scored.push({ id: h.id, error: ratio(error, 1) });
+      const cost = early ? Math.max(0, (panel.cost ?? 1) - 2) * 0.45 : 0;
+      const hpLoss = hpError == null ? 0.72 : Math.abs(hpError) / (unknown && hpError > 0 ? 0.18 : 0.052);
+      const manaLoss = manaError == null ? 0.45 : manaError / (unknown ? 0.16 : 0.079);
+      const error = hpLoss + manaLoss + cost;
+      scored.push({
+        id: h.id,
+        error: ratio(error, 1),
+        hpError,
+        manaError,
+        plausible,
+        unknown,
+        hpBonus,
+        ...(beforeHpGain ? { beforeHpGain } : {}),
+        startBonus,
+        cost,
+      });
     }
-    return scored.sort((a, b) => a.error - b.error || a.id - b.id).slice(0, 5);
+    scored.sort((a, b) => a.error - b.error || a.id - b.id);
+    return all ? scored : scored.slice(0, 5);
+  }
+  // An HTML media seek addresses the frame covering currentTime. Where the
+  // decoder exposes presentation timestamps, reject a future or stale frame.
+  function atOrBefore(video, time) {
+    if (video.seeking || video.readyState < 2 || Math.round(video.currentTime * 1e6) > time * 1000)
+      return false;
+    if (typeof VideoFrame === 'undefined') return true;
+    let frame;
+    try {
+      frame = new VideoFrame(video);
+      return frame.timestamp <= time * 1000 && frame.timestamp >= (time - 1000) * 1000;
+    } catch {
+      return false;
+    } finally {
+      frame?.close();
+    }
   }
   function analyze(image, time = 0, config = {}) {
+    if (config.openingOnly && time > (config.start_ms ?? time)) throw Error('开局画面晚于开战时刻');
     if (
       !Number.isFinite(time) ||
       time < 0 ||
@@ -812,25 +1143,22 @@ export const Vision = (() => {
     const clock = findClock(image);
     const bars = findBars(image, clock, config);
     const scale = ruler(image.width, image.height, clock);
-    for (const b of bars) b.slots = itemSlots(image, b, scale);
+    const slots = config.openingOnly ? openingSlots : itemSlots;
+    for (const b of bars) b.slots = slots(image, b, scale);
     const cells = projectFormation(bars, image.width, clock, image.height);
     for (const [i, b] of bars.entries()) {
-      Object.assign(b, cells[i], gauge(image, b));
-      if (config.labels) b.keys = signatures(image, b);
+      Object.assign(b, cells[i], gauge(image, b, config.openingOnly));
+      if (config.labels && !config.scanOnly) b.keys = signatures(image, b);
     }
     const stage = readStage(image, clock);
+    if (config.openingOnly)
+      return { time: round(time), width: image.width, height: image.height, clock, stage, bars };
     const panel = scorePanel(image, clock);
     const damage = readDamage(panel);
     const score_keys =
       config.labels && panel
         ? panel.rows.map((r) =>
-            fingerprint(
-              image,
-              panel.x - 26 * panel.scale,
-              r.center + 8 * panel.scale,
-              16 * panel.scale,
-              16 * panel.scale
-            )
+            alignments(image, panel.x - 25 * panel.scale, r.center + 7 * panel.scale, 26 * panel.scale)
           )
         : undefined;
     return {
@@ -872,7 +1200,7 @@ export const Vision = (() => {
     const options = [];
     let inverted = false;
     for (const f of frames) {
-      if (f.time < start - 1550 || f.time > start + 460) continue;
+      if (f.time < start - 1550 || f.time > start) continue;
       const bars = f.bars.filter((b) => b.fill > 0.65);
       const a = bars.filter((b) => b.side === 'board'),
         b = bars.filter((b) => b.side === 'opponent');
@@ -1116,7 +1444,7 @@ export const Vision = (() => {
       if (!steady.length || steady.length < at.length * 0.52) continue;
       const stage = vote(block.slice(0, Math.ceil(6000 / step)).map((f) => f.stage))[0];
       if (stage && !/^[2-8]-[12356]$/.test(stage)) continue;
-      const before = frames.slice(Math.max(0, i - Math.ceil(1700 / step)), i + Math.ceil(500 / step) + 1);
+      const before = frames.slice(Math.max(0, i - Math.ceil(1700 / step)), i + 1);
       const { opening, reason } = deployment(before, start);
       const both = block.filter(
         (f) =>
@@ -1141,6 +1469,7 @@ export const Vision = (() => {
   }
   return {
     analyze,
+    atOrBefore,
     rounds,
     refineScores,
     findClock,
@@ -1158,6 +1487,15 @@ export const Vision = (() => {
     gauge,
     manaFill,
     identity,
+    spatial,
+    regions,
+    unitSimilarity,
+    iconKey,
+    iconSimilarity,
+    sameSlot,
+    iconMatches,
+    alignments,
+    scoreActors,
     suggest,
     signatures,
     fingerprint,

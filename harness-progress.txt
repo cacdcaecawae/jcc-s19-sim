@@ -524,3 +524,45 @@
 [2026-12-31T09:26:12Z] [SESSION-30] LOCK acquired (pid=46627)
 [2026-12-31T09:26:12Z] [SESSION-30] Completed [REPLAY-02] agent=antigravity-wave1 proof=docs/evidence/REPLAY-02.json sha256=2ada9afc64e63f3bd002c483419b317722494db24762c37d1f3f0c045c6efac7 复用原仓库 PoroSight 一屏四区回放驾驶舱布局并完成 REPLAY-02：新增逐棋子目标/法力曲线/同帧事件序引擎、全员血蓝与伤害排行切换、全员索敌线、单棋/全场施法与事件切换及 120 项 JS 与浏览器双端实测，全量 12 项校验 passed
 [2026-12-31T09:26:12Z] [SESSION-30] LOCK released
+[2026-12-31T10:16:37Z] [SESSION-30] LOCK acquired (pid=76236)
+[2026-12-31T10:16:37Z] [SESSION-30] INIT [REC-01] agent=codex-opening-recognition 仅用开战前证据识别英雄与装备并提供可解释的前三候选
+[2026-12-31T10:16:37Z] [SESSION-30] LOCK released
+[2026-12-31T10:16:38Z] [SESSION-31] LOCK acquired (pid=76239)
+[2026-12-31T10:16:38Z] [SESSION-31] Starting [REC-01] agent=codex-opening-recognition base=9252c5205eb514a16aba0cf331b5a9e5a7d0af7d 仅用开战前证据识别英雄与装备并提供可解释的前三候选
+[2026-12-31T10:16:38Z] [SESSION-31] LOCK released
+[2026-12-31T10:19:39Z] [SESSION-31] LOCK acquired (pid=79604)
+[2026-12-31T10:19:39Z] [SESSION-31] CHECKPOINT [REC-01] step=1/4 agent=codex-opening-recognition 9252c52 原工具重现 22/189。固定 start_ms 的未辅助基线在 out/verify/REC-01/eval-before.json；debug 15/124、留出 4/67，其中 H 已参与原版参考。标注仅 20+5 个棋子、3+0 件开局装备。 tools/eval_recognition.mjs,tools/opening_frames.mjs
+[2026-12-31T10:19:39Z] [SESSION-31] LOCK released
+[2026-12-31T10:33:39Z] [SESSION-31] LOCK acquired (pid=85397)
+[2026-12-31T10:33:39Z] [SESSION-31] CHECKPOINT [REC-01] step=2/4 agent=codex-opening-recognition 已隔离 H/I，参考库由四个 debug 开局生成。空间匹配、两套面板、因果池化和单向记忆已接通。固定调试组第一轮 31/124，含色偏抖动的 15 个可定位参考与 3 件装备均填对，未用留出调参。 web/vision.mjs,web/round-grid.mjs,tools/opening_labels.mjs,tests/opening-recognition.test.mjs
+[2026-12-31T10:33:39Z] [SESSION-31] LOCK released
+[2026-12-31T10:58:05Z] [SESSION-31] LOCK acquired (pid=5817)
+[2026-12-31T10:58:05Z] [SESSION-31] CHECKPOINT [REC-01] step=3/4 agent=codex-opening-recognition 两个页面与命令行共用候选。已核对 2-1 全部六名英雄、两件装备和三行伤害归属。两种屏宽都能选取、暂存、回切，2-2 改动不影响 2-1 请求。CLI 用合成视频验证裁图回注，图标库也已用调试样本验证。 web/opening-choices.mjs,web/capture.js,web/grid-converter.js,tools/opening_candidates.mjs,tests/opening-candidates.test.mjs
+[2026-12-31T10:58:05Z] [SESSION-31] LOCK released
+[2026-12-31T11:08:17Z] [SESSION-31] LOCK acquired (pid=17038)
+[2026-12-31T11:08:17Z] [SESSION-31] CHECKPOINT [REC-01] step=4/4 agent=codex-opening-recognition 137 项 Node 测试、quick 和 full 含 CATALOG/REPORTS/MEDIA 通过。固定起点调试 35/124，留出 1/67（可评分预填 1/1）。整片 35/187，候选 187/187。两种屏宽与断网文件已实测，详见 out/verify/REC-01。 docs/录像对照.md,docs/decisions/ADR-007.md,tools/eval_recognition.mjs,tests/opening-recognition.test.mjs
+[2026-12-31T11:08:17Z] [SESSION-31] LOCK released
+[2026-12-31T11:08:17Z] [SESSION-31] LOCK acquired (pid=17048)
+[2026-12-31T11:08:17Z] [SESSION-31] Completed [REC-01] agent=codex-opening-recognition proof=docs/evidence/REC-01.json sha256=80539ad0b52b69a535b1c7ba1e7790c63a7d504cd843ad9cbb791766e4b6ef40 已隔离 cola06 并接通战前多帧、装备与面板融合、仅向前的校对记忆、事后头像归属和离线候选协议。整片预填 22/189 到 35/187，187 条均有候选。留出仅一场、5 枚有标注、无可评分战前装备，默认库只有 3 种装备，仍需人工校对。两种屏宽、断网单页及分组前后报告见 out/verify/REC-01，详见 docs/录像对照.md。
+[2026-12-31T11:08:17Z] [SESSION-31] LOCK released
+[2026-12-31T12:43:11Z] [SESSION-31] LOCK acquired (pid=30420)
+[2026-12-31T12:43:11Z] [SESSION-31] INIT [REC-02] agent=codex-debug-reference 只用已有调试录像扩充战前英雄和装备参考并复测跨局效果
+[2026-12-31T12:43:11Z] [SESSION-31] LOCK released
+[2026-12-31T12:43:11Z] [SESSION-32] LOCK acquired (pid=30425)
+[2026-12-31T12:43:11Z] [SESSION-32] Starting [REC-02] agent=codex-debug-reference base=9252c5205eb514a16aba0cf331b5a9e5a7d0af7d 只用已有调试录像扩充战前英雄和装备参考并复测跨局效果
+[2026-12-31T12:43:11Z] [SESSION-32] LOCK released
+[2026-12-31T12:46:03Z] [SESSION-32] LOCK acquired (pid=35640)
+[2026-12-31T12:46:03Z] [SESSION-32] CHECKPOINT [REC-02] step=1/4 agent=codex-debug-reference 原有 41 个文件与 REC-01 验收摘要完全一致。隔离副本重新扫描与原始报告逐字节相同，整片 35/187、装备 11/109。固定起点调试组复现 35/124、11/62。旧源码、表和基线留在 out/recognition-REC-02/before 与 out/verify/REC-02。 docs/evidence/REC-01.json,tools/eval_recognition.mjs,web/opening-labels.mjs
+[2026-12-31T12:46:03Z] [SESSION-32] LOCK released
+[2026-12-31T13:24:56Z] [SESSION-32] LOCK acquired (pid=75401)
+[2026-12-31T13:24:56Z] [SESSION-32] CHECKPOINT [REC-02] step=2/4 agent=codex-debug-reference 只沿 4 场 debug 的战前一秒审核，覆盖 39 个时刻。原 20 份英雄和 3 份装备扩至 141 份英雄（36 种）、76 份装备（23 种），只发数值和可复算摘要。格位、阵容校对笔记、图像和实测日志仅保存在忽略目录。 tools/opening_exemplars.json,tools/opening_references.mjs,tools/opening_labels.mjs,web/opening-labels.mjs
+[2026-12-31T13:24:56Z] [SESSION-32] LOCK released
+[2026-12-31T13:33:47Z] [SESSION-32] LOCK acquired (pid=91530)
+[2026-12-31T13:33:47Z] [SESSION-32] CHECKPOINT [REC-02] step=3/4 agent=codex-debug-reference 已在独立留出复测前锁定版本。原始参照表重建逐字节一致。英雄 0.765、外观 0.61、装备 0.84、领先 0.09 不变。151 项 Node 测试通过。固定起点逐场排除同源静态模板后，英雄从 11/124 提至 37/124，装备从 0/62 提至 19/66。冻结摘要及校验见本机 out/verify/REC-02。 tests/opening-references.test.mjs,tests/opening-recognition.test.mjs,tests/grid-video.test.mjs,web/round-grid.mjs,web/vision.mjs,tools/eval_recognition.mjs
+[2026-12-31T13:33:47Z] [SESSION-32] LOCK released
+[2026-12-31T13:41:28Z] [SESSION-32] LOCK acquired (pid=3472)
+[2026-12-31T13:41:28Z] [SESSION-32] CHECKPOINT [REC-02] step=4/4 agent=codex-debug-reference 冻结后按原始对局复测。整片英雄 35/187 → 102/187，装备 11/109 → 71/116，直接推演 2 → 4。排除整场同源模板后调试组 13/120 → 37/120、0/58 → 19/63。留出组 1/67 → 3/67、0/51 → 15/53。只够核对一项预填英雄，战前装备无真值。桌面和窄屏两页、离线单文件、截尾与回注均通过。结果与逐次日志在本机 out/verify/REC-02。 docs/录像对照.md,docs/decisions/ADR-007.md,web/grid-video.mjs,tests/grid-video.test.mjs,tests/opening-recognition.test.mjs
+[2026-12-31T13:41:28Z] [SESSION-32] LOCK released
+[2026-12-31T13:41:29Z] [SESSION-32] LOCK acquired (pid=3473)
+[2026-12-31T13:41:29Z] [SESSION-32] Completed [REC-02] agent=codex-debug-reference proof=docs/evidence/REC-02.json sha256=97e5226845b692465964bbf5a09049e983b0bb48150d5bdf93f64e6081863d14 调试库英雄 36 种 141 份、装备 23 种 76 份。原预填和领先门槛保持，H、I 未入库。含审核过的开局时英雄覆盖 18.7% → 54.5%，同源整场排除后调试组 10.8% → 30.8%，留出仅 4.5%。quick 与 full 同版通过，含 151 项网页测试和 27 回合媒体复核。详见录像对照的 REC-02 节。
+[2026-12-31T13:41:29Z] [SESSION-32] LOCK released

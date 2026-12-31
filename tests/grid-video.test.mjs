@@ -40,6 +40,27 @@ test('a clipped battle with no timer, low HP and a midline crossing is playable 
   assert(!JSON.stringify(data).includes('prediction'));
 });
 
+test('a positive video start is neither backdated nor duplicated on the scan clock', async () => {
+  for (const firstMs of [100, 250, 713, 1000]) {
+    const calls = [];
+    const read = async (t) => {
+      assert(t >= firstMs);
+      calls.push(t);
+      return clipped(t);
+    };
+    const scan = await reader.scan(2750, read, { firstMs });
+    assert.equal(calls[0], firstMs);
+    assert.equal(calls[1], (Math.floor(firstMs / 250) + 1) * 250);
+    assert.deepEqual(calls, [...new Set(calls)]);
+    assert.equal(scan.segments[0].start, firstMs);
+    const result = await reader.extract(scan, 0, read);
+    assert.equal(result.start_ms, firstMs);
+    assert.equal(result.frames[0].source_ms, firstMs);
+  }
+  await assert.rejects(reader.scan(5000, clipped, { firstMs: 4950 }), /太短/);
+  await assert.rejects(reader.scan(3000, (t) => clipped(t + 1), { firstMs: 100 }), /准确读取/);
+});
+
 test('no board, a single false hit, and an aborted scan do not yield a sample', async () => {
   for (const t of [500, -1]) {
     const scan = await reader.scan(2900, async (ms) =>

@@ -4,8 +4,8 @@
   "session_config": {
     "concurrency_mode": "concurrent"
   },
-  "session_count": 30,
-  "last_session": "2026-12-31T09:26:12Z",
+  "session_count": 32,
+  "last_session": "2026-12-31T13:41:29Z",
   "tasks": [
     {
       "id": "BASE-01",
@@ -2751,6 +2751,220 @@
       "session": 29,
       "handoff": "已按用户指示直接复用原仓库 viewer/art.rs 逻辑内置 94 个棋子头像（web/portraits/ + src/studio/art.rs + --no-art），推送前释放原无图方案租约",
       "hold": false
+    },
+    {
+      "id": "REC-01",
+      "title": "仅用开战前证据识别英雄与装备并提供可解释的前三候选",
+      "goal": "G4",
+      "priority": "P0",
+      "role": "录像首帧识别",
+      "depends_on": [
+        "UI-06",
+        "CAL-01",
+        "GIF-02"
+      ],
+      "paths": [
+        "web",
+        "tools",
+        "tests",
+        "docs/录像对照.md",
+        "docs/decisions/ADR-007.md",
+        "src/studio/mod.rs"
+      ],
+      "decisions": [
+        "ADR-003",
+        "ADR-005",
+        "ADR-006",
+        "ADR-007"
+      ],
+      "checks": [
+        "PLAN",
+        "TOOLS",
+        "RUST",
+        "WEB",
+        "INDEX",
+        "BUILD",
+        "STUDIO",
+        "REPORTS",
+        "MEDIA"
+      ],
+      "steps": [
+        "保留旧版分组识别与扰动基线并审查特征来源",
+        "落实调试集隔离、空间描述子、首帧多信号和单向记忆",
+        "接入离线校对、事后头像归属与本地候选协议",
+        "复算分组指标，核对防泄漏、双宽度交互及全量验证"
+      ],
+      "acceptance": "默认特征只来源于 debug 或独立本机图标。开局不受后续记录影响，保守预填并显示可操作候选。按原始局区分调试与识别留出，列出有效分母、覆盖、精确率、误判与弃权。保留单文件离线能力、可复现命令和局限。",
+      "status": "completed",
+      "checkpoints": [
+        {
+          "step": 1,
+          "total": 4,
+          "description": "9252c52 原工具重现 22/189。固定 start_ms 的未辅助基线在 out/verify/REC-01/eval-before.json；debug 15/124、留出 4/67，其中 H 已参与原版参考。标注仅 20+5 个棋子、3+0 件开局装备。",
+          "by": "codex-opening-recognition",
+          "timestamp": "2026-12-31T10:19:39Z",
+          "evidence": [
+            "tools/eval_recognition.mjs",
+            "tools/opening_frames.mjs"
+          ]
+        },
+        {
+          "step": 2,
+          "total": 4,
+          "description": "已隔离 H/I，参考库由四个 debug 开局生成。空间匹配、两套面板、因果池化和单向记忆已接通。固定调试组第一轮 31/124，含色偏抖动的 15 个可定位参考与 3 件装备均填对，未用留出调参。",
+          "by": "codex-opening-recognition",
+          "timestamp": "2026-12-31T10:33:39Z",
+          "evidence": [
+            "web/vision.mjs",
+            "web/round-grid.mjs",
+            "tools/opening_labels.mjs",
+            "tests/opening-recognition.test.mjs"
+          ]
+        },
+        {
+          "step": 3,
+          "total": 4,
+          "description": "两个页面与命令行共用候选。已核对 2-1 全部六名英雄、两件装备和三行伤害归属。两种屏宽都能选取、暂存、回切，2-2 改动不影响 2-1 请求。CLI 用合成视频验证裁图回注，图标库也已用调试样本验证。",
+          "by": "codex-opening-recognition",
+          "timestamp": "2026-12-31T10:58:05Z",
+          "evidence": [
+            "web/opening-choices.mjs",
+            "web/capture.js",
+            "web/grid-converter.js",
+            "tools/opening_candidates.mjs",
+            "tests/opening-candidates.test.mjs"
+          ]
+        },
+        {
+          "step": 4,
+          "total": 4,
+          "description": "137 项 Node 测试、quick 和 full 含 CATALOG/REPORTS/MEDIA 通过。固定起点调试 35/124，留出 1/67（可评分预填 1/1）。整片 35/187，候选 187/187。两种屏宽与断网文件已实测，详见 out/verify/REC-01。",
+          "by": "codex-opening-recognition",
+          "timestamp": "2026-12-31T11:08:17Z",
+          "evidence": [
+            "docs/录像对照.md",
+            "docs/decisions/ADR-007.md",
+            "tools/eval_recognition.mjs",
+            "tests/opening-recognition.test.mjs"
+          ]
+        }
+      ],
+      "attempts": 1,
+      "started_at": "2026-12-31T10:16:38Z",
+      "started_at_commit": "9252c5205eb514a16aba0cf331b5a9e5a7d0af7d",
+      "session": 31,
+      "completed_at": "2026-12-31T11:08:17Z",
+      "completed_by": "codex-opening-recognition",
+      "result": "已隔离 cola06 并接通战前多帧、装备与面板融合、仅向前的校对记忆、事后头像归属和离线候选协议。整片预填 22/189 到 35/187，187 条均有候选。留出仅一场、5 枚有标注、无可评分战前装备，默认库只有 3 种装备，仍需人工校对。两种屏宽、断网单页及分组前后报告见 out/verify/REC-01，详见 docs/录像对照.md。",
+      "report": "docs/evidence/REC-01.json",
+      "report_sha256": "57e3e7e38658372f064ec676b5b584181fa5308d7b4901358f56bf08de72c69d"
+    },
+    {
+      "id": "REC-02",
+      "title": "只用已有调试录像扩充战前英雄和装备参考并复测跨局效果",
+      "goal": "G4",
+      "priority": "P0",
+      "role": "战前特征扩充",
+      "depends_on": [
+        "REC-01"
+      ],
+      "paths": [
+        "web",
+        "tools",
+        "tests",
+        "docs/录像对照.md",
+        "docs/decisions/ADR-007.md"
+      ],
+      "decisions": [
+        "ADR-003",
+        "ADR-005",
+        "ADR-006",
+        "ADR-007"
+      ],
+      "checks": [
+        "PLAN",
+        "TOOLS",
+        "RUST",
+        "WEB",
+        "INDEX",
+        "BUILD",
+        "STUDIO",
+        "REPORTS",
+        "MEDIA"
+      ],
+      "steps": [
+        "复现 REC-01 并封存参考表、门槛和分组基线",
+        "按时间顺序审核 debug 的战前参考并扩充紧凑数值模板",
+        "验证生成器、因果性、跨局迁移与歧义弃权并冻结模板",
+        "独立评估 H/I、整片和分组变化并运行全套回归和页面验证"
+      ],
+      "acceptance": "仅以 debug 的合规战前证据扩充，维持原自动决策和间隔门槛。高置信且可独立确认的标签才准入。报告整片、逐场排除同源模板和留出结果，明确自匹配局限，原片和个人校对资料留在 out/。",
+      "status": "completed",
+      "checkpoints": [
+        {
+          "step": 1,
+          "total": 4,
+          "description": "原有 41 个文件与 REC-01 验收摘要完全一致。隔离副本重新扫描与原始报告逐字节相同，整片 35/187、装备 11/109。固定起点调试组复现 35/124、11/62。旧源码、表和基线留在 out/recognition-REC-02/before 与 out/verify/REC-02。",
+          "by": "codex-debug-reference",
+          "timestamp": "2026-12-31T12:46:03Z",
+          "evidence": [
+            "docs/evidence/REC-01.json",
+            "tools/eval_recognition.mjs",
+            "web/opening-labels.mjs"
+          ]
+        },
+        {
+          "step": 2,
+          "total": 4,
+          "description": "只沿 4 场 debug 的战前一秒审核，覆盖 39 个时刻。原 20 份英雄和 3 份装备扩至 141 份英雄（36 种）、76 份装备（23 种），只发数值和可复算摘要。格位、阵容校对笔记、图像和实测日志仅保存在忽略目录。",
+          "by": "codex-debug-reference",
+          "timestamp": "2026-12-31T13:24:56Z",
+          "evidence": [
+            "tools/opening_exemplars.json",
+            "tools/opening_references.mjs",
+            "tools/opening_labels.mjs",
+            "web/opening-labels.mjs"
+          ]
+        },
+        {
+          "step": 3,
+          "total": 4,
+          "description": "已在独立留出复测前锁定版本。原始参照表重建逐字节一致。英雄 0.765、外观 0.61、装备 0.84、领先 0.09 不变。151 项 Node 测试通过。固定起点逐场排除同源静态模板后，英雄从 11/124 提至 37/124，装备从 0/62 提至 19/66。冻结摘要及校验见本机 out/verify/REC-02。",
+          "by": "codex-debug-reference",
+          "timestamp": "2026-12-31T13:33:47Z",
+          "evidence": [
+            "tests/opening-references.test.mjs",
+            "tests/opening-recognition.test.mjs",
+            "tests/grid-video.test.mjs",
+            "web/round-grid.mjs",
+            "web/vision.mjs",
+            "tools/eval_recognition.mjs"
+          ]
+        },
+        {
+          "step": 4,
+          "total": 4,
+          "description": "冻结后按原始对局复测。整片英雄 35/187 → 102/187，装备 11/109 → 71/116，直接推演 2 → 4。排除整场同源模板后调试组 13/120 → 37/120、0/58 → 19/63。留出组 1/67 → 3/67、0/51 → 15/53。只够核对一项预填英雄，战前装备无真值。桌面和窄屏两页、离线单文件、截尾与回注均通过。结果与逐次日志在本机 out/verify/REC-02。",
+          "by": "codex-debug-reference",
+          "timestamp": "2026-12-31T13:41:28Z",
+          "evidence": [
+            "docs/录像对照.md",
+            "docs/decisions/ADR-007.md",
+            "web/grid-video.mjs",
+            "tests/grid-video.test.mjs",
+            "tests/opening-recognition.test.mjs"
+          ]
+        }
+      ],
+      "attempts": 1,
+      "started_at": "2026-12-31T12:43:11Z",
+      "started_at_commit": "9252c5205eb514a16aba0cf331b5a9e5a7d0af7d",
+      "session": 32,
+      "completed_at": "2026-12-31T13:41:29Z",
+      "completed_by": "codex-debug-reference",
+      "result": "调试库英雄 36 种 141 份、装备 23 种 76 份。原预填和领先门槛保持，H、I 未入库。含审核过的开局时英雄覆盖 18.7% → 54.5%，同源整场排除后调试组 10.8% → 30.8%，留出仅 4.5%。quick 与 full 同版通过，含 151 项网页测试和 27 回合媒体复核。详见录像对照的 REC-02 节。",
+      "report": "docs/evidence/REC-02.json",
+      "report_sha256": "56cf28014e0dd2290944a4161a11cd342825848cbf0950648bc5a2e3184d3d33"
     }
   ]
 }

@@ -62,7 +62,7 @@ async function seekRecording(node, ms, signal) {
   if (!Number.isFinite(node.duration)) throw Error('视频还未加载，请稍后重试');
   node.pause();
   const target = limit(ms / 1000, 0, Math.max(0, node.duration - 0.04));
-  if (Math.abs(node.currentTime - target) < 0.001 && node.readyState >= 2 && !node.seeking) return;
+  if (node.currentTime <= target && target - node.currentTime < 0.001 && node.readyState >= 2 && !node.seeking) return;
   const ready = mediaReady(node, 'seeked', signal);
   node.currentTime = target;
   await ready;
@@ -109,10 +109,10 @@ function drawMeasurements() {
       f
         ? `<div class="measure-result">
     <div class="row spread gap8 wrap"><b>${esc(f.stage || '当前画面')} · ${atTime(f.time)}</b>
-      <div class="row gap8">${f.bars.length ? btn('reviewFrame', '校对开局', 'grid', 'btn soft', 'still') : ''}${f.damage.length && state.metrics ? btn('reviewScore', '核对伤害', 'compare', 'btn', 'still') : ''}</div></div>
+      <div class="row gap8">${f.bars.length && stillOpening(f) ? btn('reviewFrame', '校对开局', 'grid', 'btn soft', 'still') : ''}${f.damage.length && state.metrics ? btn('reviewScore', '核对伤害', 'compare', 'btn', 'still') : ''}</div></div>
     <small>${f.bars.length ? barsSummary(f.bars) : '未找到清晰的棋子血条'}${f.damage.length ? ' · 读到 ' + f.damage.length + ' 行结算' : ''}</small>
     <div class="scan-bars">${f.bars.map((b) => `<span class="side ${b.side}">${esc(b.at || '待定')}${b.uncertain ? '?' : ''} · ${b.star}星</span>`).join('')}</div>
-    <p class="hint">格子只适用于开战前的静止画面。星级和装备槽位需校对。</p></div>`
+    <p class="hint">${stillOpening(f) ? '格子只适用于开战前的静止画面。星级和装备槽位需校对。' : '此帧仅供复盘。请先扫描录像或标记开战，再选择开战时刻或此前一秒内的画面。'}</p></div>`
         : ''
     }
     ${
@@ -171,13 +171,34 @@ actions.goToStart = async (value) => {
   drawAssessment();
   $('#media-host').scrollIntoView({ block: 'nearest' });
 };
+// A manually paused video frame needs a real cutoff too. A separately
+// supplied screenshot is explicitly selected by the user as a single still.
+function stillOpening(f) {
+  if (!videoSource()) return true;
+  if (!f?.openingAllowed) return false;
+  return stillCutoff(f.time) != null;
+}
+function stillCutoff(time) {
+  const rounds = canLocate() ? (scan.report?.rounds ?? []) : [];
+  if (rounds.length) {
+    const r = rounds.find(({ opening }) => opening && time <= opening.time && opening.time - time <= 1000);
+    return r?.opening?.time ?? null;
+  }
+  const start = evidence.start;
+  return start != null && time <= start && start - time <= 1000 ? start : null;
+}
 actions.inspectImage = async () => {
   const t = videoSource() ? offset() : 0;
   const node = evidence.node;
   if (videoSource() && node.readyState < 2) await mediaReady(node, 'loadeddata');
   if (node !== evidence.node) return;
+  const cutoff = videoSource() ? stillCutoff(t) : t;
+  if (videoSource() && cutoff != null) await seekRecording(node, t);
+  if (node !== evidence.node) return;
+  const openingAllowed = !videoSource() || (cutoff != null && Vision.atOrBefore(node, t));
   const image = decoder(node)();
-  scan.frame = Vision.analyze(image, t, { labels: true });
+  scan.frame = Vision.analyze(image, t, { labels: true, scanOnly: !openingAllowed });
+  scan.frame.openingAllowed = openingAllowed;
   drawMeasurements();
 };
 actions.scanOptions = () => {
@@ -226,13 +247,18 @@ async function scanVideo(start, end, fps) {
     const ready = mediaReady(node, 'loadeddata', signal);
     node.src = evidence.url;
     await ready;
+    // A fresh, paused decoder may start after zero. Never assign its first
+    // image to an earlier instant, even during coarse clock detection.
+    const firstMs = Math.max(Math.round(start * 1000), Math.ceil(node.currentTime * 1000));
+    if (firstMs >= end * 1000) throw Error('扫描时段内没有可读取的画面');
     const read = decoder(node),
       frames = [];
     for (let i = 0; i < job.total; i++) {
-      const t = Math.round((start + i / fps) * 1000);
+      const t = Math.max(firstMs, Math.round((start + i / fps) * 1000));
+      if (frames.at(-1)?.time === t) continue;
       await seekRecording(node, t, signal);
       if (scan.job !== job) return;
-      frames.push(Vision.analyze(read(), t, { labels: true }));
+      frames.push(Vision.analyze(read(), t, { labels: true, scanOnly: true }));
       job.done = i + 1;
       drawScanProgress(job);
       if ($('#scan-progress')) {
@@ -243,7 +269,13 @@ async function scanVideo(start, end, fps) {
     const rounds = Vision.rounds(frames);
     const sampleAt = async (t) => {
       await seekRecording(node, t, signal);
-      return Vision.analyze(read(), t, { labels: true });
+      return Vision.analyze(read(), t, { labels: true, scanOnly: true });
+    };
+    const readOpening = async (t) => {
+      if (t < firstMs) return null;
+      await seekRecording(node, t, signal);
+      signal.throwIfAborted();
+      return Vision.atOrBefore(node, t) ? Vision.analyze(read(), t, { labels: true, openingOnly: true }) : null;
     };
     if ($('#scan-label')) $('#scan-label').textContent = '核对短暂结算';
     const extra = await Vision.refineScores(frames, rounds, sampleAt);
@@ -269,7 +301,14 @@ async function scanVideo(start, end, fps) {
               label.textContent = '正在对齐 ' + (round.stage || '第 ' + (i + 1) + ' 回合') + ' 的棋盘 · ' + done + ' / ' + count;
           }
         );
-        bounds.motion = await RoundGrid.refineMotion(bounds.motion, tiles, Vision, readMotion, {
+        if (bounds.motion?.first) {
+          const t = bounds.round.start;
+          const frame = await readOpening(t);
+          const first = frame && RoundGrid.firstFrame(t, [frame]);
+          if (first) bounds.motion.first = await RoundGrid.poolOpening(first, readOpening, Vision);
+          else bounds.motion = null;
+        }
+        if (bounds.motion) bounds.motion = await RoundGrid.refineMotion(bounds.motion, tiles, Vision, readMotion, {
           signal,
           progress(done, count) {
             const label = $('#round-progress-label');
@@ -278,6 +317,8 @@ async function scanVideo(start, end, fps) {
           },
         });
       }
+      // The legacy manual editor must not use a later, clearer sample either.
+      round.opening = bounds?.motion?.first ?? null;
       refined.push(bounds);
     }
     if (scan.job !== job) return;
@@ -291,7 +332,7 @@ async function scanVideo(start, end, fps) {
         file,
         width: frames[0].width,
         height: frames[0].height,
-        start_ms: start * 1000,
+        start_ms: firstMs,
         fps,
         samples: frames.length,
         extra_samples: extra + refined.reduce((sum, r) => sum + (r?.motion?.review?.requested || 0), 0),
@@ -360,7 +401,7 @@ function vettedReport(input) {
       Array.isArray(r.flags) && r.flags.every((k) => typeof k === 'string' && Object.hasOwn(scanWarnings, k))
     );
     let opening = null;
-    if (r.opening) {
+    if (r.opening && r.opening.time <= r.start) {
       require(timestamp(r.opening.time) && Array.isArray(r.opening.bars) && r.opening.bars.length <= 56);
       const bars = r.opening.bars.map((b) => {
         require(b && sides.includes(b.side) && [1, 2, 3].includes(b.star) && [0, 1, 2, 3].includes(b.slots));
@@ -385,7 +426,7 @@ function vettedReport(input) {
           uncertain: !!b.uncertain,
         };
       });
-      opening = { time: r.opening.time, bars };
+      opening = { time: r.opening.time, bars, stage: RoundGrid.activeStage(r.opening.stage) ? r.opening.stage : null };
     }
     return {
       start: r.start,
@@ -513,7 +554,7 @@ function renderDetections() {
       <details ${p.items.some(Boolean) || p.slots ? 'open' : ''}><summary>${esc(header)} · 选择实际装备</summary>
       <div class="detect-items">${[0, 1, 2].map((k) => `<select ${field('item' + k)} aria-label="棋子 ${i + 1} 装备 ${k + 1}">${opt('', '无', p.items[k]) + reviewOptions(p.items[k], data.catalog.items)}</select>`).join('')}</div></details>
       ${scan.selected.direct && p.slots ? `<label class="row gap8 feature-opt"><input type="checkbox" ${field('gearChecked')} ${p.gearChecked ? 'checked' : ''}>已核对装备，忽略多识别的槽位</label>` : ''}
-      ${p.suggestion ? `<small class="review-note">${esc(p.suggestion)}</small>` : ''}
+      <small class="review-note" data-suggestion ${p.suggestion ? '' : 'hidden'}>${esc(p.suggestion || '')}</small>
     </div>`;
     })
     .join('');
@@ -541,13 +582,15 @@ changes.readBar = (el) => {
   const p = scan.points[+el.dataset.i],
     k = el.dataset.key;
   if (k === 'gearChecked') p.gearChecked = el.checked;
-  else if (k.startsWith('item')) p.items[+k.slice(-1)] = el.value ? +el.value : null;
+  else if (k.startsWith('item')) {
+    const slot = +k.slice(-1);
+    p.items[slot] = el.value ? +el.value : null;
+    (p.confirmedItems ??= [])[slot] = true;
+  }
   else if (k === 'side' || k === 'at') p[k] = el.value;
   else p[k] = el.value ? +el.value : null;
-  if (k === 'star') {
-    const row = el.closest('.detection');
-    $('[data-hints]', row).innerHTML = hintLine(p, +el.dataset.i);
-  }
+  if (k === 'hero') Object.assign(p, { confirmed: true, autoHero: false, suggestion: '' });
+  refreshCandidates(+el.dataset.i, k !== 'hero');
   if (k === 'side') {
     $('.side', el.closest('.detection')).className = 'side ' + p.side;
     const marker = $('.detect-id[data-value="' + el.dataset.i + '"]');
@@ -570,10 +613,15 @@ actions.bindCells = () => {
 };
 actions.reviewFrame = async (key) => {
   if (state.metrics) throw Error('已固定预测。请先点「重新选取」解锁，避免用结果修改预测');
+  if (key === 'still' && !stillOpening(scan.frame)) throw Error('请选择已定位的战前画面');
   const source = reviewSource(key);
   source.still = key === 'still';
-  const model = localFeatures();
-  showOpeningReview(source, source.opening.bars.map((b) => detectedPoint(b, source, model)));
+  if (!source.opening || source.opening.time > source.start) throw Error('没有可靠的战前画面');
+  if (!source.still) source.stage = source.opening.stage || '';
+  showOpeningReview(
+    source,
+    source.opening.bars.map((b) => detectedPoint(b, source))
+  );
 };
 function showOpeningReview(source, points, direct = false) {
   scan.selected = source;
@@ -585,15 +633,26 @@ function showOpeningReview(source, points, direct = false) {
     <aside><div id="review-media"></div>
       <div class="row spread gap8 wrap"><label class="stack">回合<input id="review-stage" placeholder="例如 2-1" value="${esc(stage)}"></label>
       ${direct ? btn('addOpeningUnit', '补漏掉的棋子', 'plus', 'btn soft') : btn('bindCells', '沿用同格棋子', 'board', 'btn soft')}</div>
+      ${
+        direct && source.opening.gaps?.length
+          ? `<p class="hint">战前有血条在首帧消失。请对照原片，确认仍在场再补入。</p>
+        <div class="row gap8 wrap">${source.opening.gaps
+          .map((b, i) =>
+            btn('addOpeningUnit', '补入' + team[b.side] + ' ' + b.at, 'plus', 'btn soft', 'prior-' + i)
+          )
+          .join('')}</div>`
+          : ''
+      }
       <p class="hint">点画面编号找到对应的棋子。A 是前排，D 是后排。对方从左到右是 7 到 1，我方是 1 到 7。</p>
-      <p class="hint">${source.example ? '示例保留录像首帧测到的站位。改动阵容后可重新预测，实战结算保持不变。' : '候选名字来自血量、蓝量和本机记录，点名字即可填入。只选开战时已穿戴的装备。'}</p>
-      ${memoryCheck(!source.example && scan.points.some((p) => p.keys))}
-      <p class="hint">${direct ? '修改仅用于本回合。战中穿装和结算不会进入预测。' : '载入会重置强化与特殊选项。可在编辑页补齐漏检和战前条件，也可撤销。'}</p>
+      <p class="hint">${source.example ? '示例保留录像首帧测到的站位。改动阵容后可重新预测，实战结算保持不变。' : '点候选即可填入，匹配分用于排序。只选开战时已穿戴的装备。'}</p>
+      <p class="hint">${direct ? '确认后会辅助同一录像较晚回合的识别。战中穿装和结算不会进入预测。' : '载入会重置强化与特殊选项。可在编辑页补齐漏检和战前条件，也可撤销。'}</p>
     </aside>
     <div id="read-bars"></div></div>`,
-    btn('close', '取消') + (direct
-      ? btn('predictOpening', '用首帧预测', 'play', 'btn primary')
-      : btn('deployDetections', '载入编辑器', 'board', 'btn primary')),
+    btn('close', '取消') +
+      (source.canSave ? btn('saveOpeningProgress', '暂存已校对项', 'check', 'btn soft') : '') +
+      (direct
+        ? btn('predictOpening', '用首帧预测', 'play', 'btn primary')
+        : btn('deployDetections', '载入编辑器', 'board', 'btn primary')),
     'detect-dialog'
   );
   renderDetections();
@@ -621,10 +680,8 @@ actions.deployDetections = () =>
     }
     const preview = await api('preview', next);
     const valid = normalized({ ...clone(data.presets[0].request), ...next }, preview);
-    const remember = $('#remember-read')?.checked;
     await commit(valid, { name: '录像 · ' + round, cell: preferredCell(valid), reset: true });
     scan.deployed = scan.selected.still ? null : { request: state.request, report: scan.report, index: scan.selected.index };
-    if (remember) learnOpening();
     evidence.start = scan.selected.flags.includes('hidden_start') ? null : scan.selected.start;
     notify('已载入。开始推演后可在回放页点「对比预测与实战」');
   });

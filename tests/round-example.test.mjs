@@ -111,7 +111,9 @@ test('example contains only the observed source and never a stored forecast or r
   assert.equal(step, 500);
   assert(!JSON.stringify(roundExample).includes('data:'));
   assert.equal(first.bars.length, 5);
-  assert(first.bars.every((b) => !b.hero && !b.items && !b.timed_items && b.keys.unit.length === 40));
+  assert(first.bars.every((b) => !b.hero && !b.items && !b.timed_items && !b.keys));
+  assert.equal(first.reviewed.length, 5);
+  assert(first.reviewed.every((r) => Object.keys(r).sort().join() === 'at,hero,side'));
   assert.equal(first.bars.find((b) => b.at === 'D6').uncertain, true);
   assert(samples.length > 50 && samples.length < 60);
   let t = 0;

@@ -1,5 +1,5 @@
-// Local visual memory is optional and independent from saved lineups. Never
-// use the simulated damage ranking, outcome or user-entered totals as features.
+// Only post-match portraits may use persistent visual memory. Opening
+// confirmations stay in a per-video timeline and never reach browser storage.
 function localFeatures() {
   const saved = readLocal('recognition', null);
   const list = (type, lookup) =>
@@ -8,21 +8,15 @@ function localFeatures() {
         (l) =>
           lookup.has(l?.id) &&
           Array.isArray(l.key) &&
-          l.key.length === 40 &&
-          l.key.every((n) => Number.isFinite(n) && n >= 0 && n <= 100)
+          (l.key.length === 40 || (type === 'score' && l.key.length === 256)) &&
+          l.key.every((n) => Number.isInteger(n) && Math.abs(n) <= 120)
       )
       .slice(-300);
   return { unit: list('unit', heroes), gear: list('gear', items), score: list('score', heroes) };
 }
-function saveFeature(model, type, id, key) {
-  if (!key || !id) return;
-  model[type] = model[type].filter((e) => JSON.stringify(e.key) !== JSON.stringify(key));
-  model[type].push({ id, key });
-  model[type] = model[type].slice(-300);
-}
 function memoryCheck(show) {
   return show
-    ? `<label class="row gap8 feature-opt"><input id="remember-read" type="checkbox">记住本次校对的颜色特征，仅存本机</label>`
+    ? '<label class="row gap8 feature-opt"><input id="remember-read" type="checkbox">仅在本机记住已核对的结算头像特征</label>'
     : '';
 }
 actions.localLabels = () => {
@@ -30,8 +24,8 @@ actions.localLabels = () => {
   const size = Object.values(saved).reduce((n, l) => n + l.length, 0);
   dialog(
     '本机识别记录',
-    `<p>校对时勾选「记住本次校对」，下次遇到外观相似的棋子、装备或结算头像，会在确认前提示。场景光效、遮挡和不同皮肤会影响匹配，仍需检查。</p>
-    <p>本机已有 ${saved.unit.length} 条棋子、${saved.gear.length} 条装备、${saved.score.length} 条结算头像特征。每类最多保存 300 条，只记录编号与颜色分布。导出的测量文件不包含这些特征。</p>`,
+    `<p>开局校对只传给本段录像中较晚的回合。换录像后清除。结算头像仅用于赛后核对，最多记住 300 条数值特征。</p>
+    <p>本机已有 ${saved.score.length} 条结算头像特征，另有旧版棋子与装备记录 ${saved.unit.length + saved.gear.length} 条。旧版记录不参与开局识别。导出的测量文件不包含这些特征。</p>`,
     (size ? btn('clearLabels', '清空识别记录', 'trash') : '') + btn('close', '知道了', 'check', 'btn primary')
   );
 };
@@ -40,62 +34,78 @@ actions.clearLabels = () =>
     writeLocal('recognition', null);
     notify('已清空本机识别记录');
   });
-function detectedPoint(bar, source, model) {
-  const itemsFound = (bar.keys?.gear || []).map((key) => Vision.identity(key, model.gear, 0.205)?.id ?? null);
-  const candidate = Vision.identity(bar.keys?.unit, model.unit, 0.23);
-  const ranked = Vision.suggest(bar, data.catalog.heroes, data.stats[state.request.profile], source.stage);
-  const match =
-    candidate && (!ranked.length || ranked.some((r) => r.id === candidate.id)) ? candidate.id : null;
-  const suggestion = match || itemsFound.some(Boolean) ? '外观与本机记录接近，已预填，请核对' : '';
-  return { ...bar, items: itemsFound, hero: match, suggestion };
+
+function openingOptions(profile = state.request.profile, memory = []) {
+  return {
+    catalog: data.catalog.heroes,
+    stats: data.stats[profile],
+    memory,
+    bonuses: profile === 'tft-19.1c' ? openingColors.tftBonuses : openingColors.bonuses,
+    gear: artLibrary.features(Vision).gear,
+  };
+}
+function detectedPoint(bar, source, point = { ...bar, hero: null, items: [] }) {
+  const direct = source.direct && !source.example;
+  const memory = direct ? duel?.memory : [];
+  const profile = direct ? currentDuel()?.profile : state.request.profile;
+  return RoundGrid.suggestOpening(bar, point, Vision, openingColors, heroes, items, {
+    ...openingOptions(profile, memory),
+    stage: source.opening?.stage ?? source.stage,
+    time: source.opening?.time,
+  });
 }
 function hintLine(p, i) {
-  if (!p.hp_estimate) return '<small class="hint">无法估算血条刻度，请手动选择</small>';
-  const ranked = Vision.suggest(
-    p,
-    data.catalog.heroes,
-    data.stats[state.request.profile],
-    scan.selected.stage
-  );
-  const measure =
-    '约 ' + p.hp_estimate + ' 生命' + (p.mana_fill == null ? '' : ' · 蓝条 ' + pct(p.mana_fill));
-  return `<div class="row wrap gap8 detect-hints"><small>${esc(measure)}</small>
-    ${ranked
-      .slice(0, 3)
-      .map((r) => btn('useCandidate', heroes.get(r.id).name, '', 'text-link', i + '-' + r.id))
-      .join('')}</div>`;
+  return OpeningChoices.cards(p, i, artLibrary);
+}
+function refreshCandidates(i, rerank = true) {
+  let p = scan.points[i];
+  if (rerank && !scan.selected.example) {
+    p = scan.points[i] = detectedPoint(p, scan.selected, p);
+  }
+  const row = $('#detection-' + i);
+  $('select[data-key=hero]', row).value = p.hero ?? '';
+  p.items.forEach((id, slot) => {
+    $('select[data-key=item' + slot + ']', row).value = id ?? '';
+  });
+  $('[data-hints]', row).innerHTML = hintLine(p, i);
+  const suggestion = $('[data-suggestion]', row);
+  suggestion.textContent = p.suggestion || '';
+  suggestion.hidden = !p.suggestion;
 }
 actions.useCandidate = (value) => {
-  const [i, id] = value.split('-').map(Number);
+  const [i, slot, id] = value.split('/').map(Number);
   const p = scan.points[i];
-  p.hero = id;
-  $('select[data-key=hero]', $('#detection-' + i)).value = id;
-};
-function learnOpening() {
-  if (!$('#remember-read')?.checked) return;
-  const model = localFeatures();
-  for (const p of scan.points) {
-    saveFeature(model, 'unit', p.hero, p.keys?.unit);
-    p.items.forEach((id, i) => saveFeature(model, 'gear', id, p.keys?.gear?.[i]));
+  if (slot < 0) {
+    if (!p.candidates.some((v) => v.heroId === id)) return;
+    Object.assign(p, { hero: id, confirmed: true, autoHero: false, suggestion: '' });
+  } else {
+    if (!p.itemCandidates[slot]?.some((v) => v.itemId === id)) return;
+    p.items[slot] = id;
+    (p.confirmedItems ??= [])[slot] = true;
   }
-  writeLocal('recognition', model);
-}
+  refreshCandidates(i, slot >= 0);
+  $('[data-value="' + value + '"]', $('#detection-' + i))?.focus({ preventScroll: true });
+};
 function learnScores(r) {
   if (!$('#remember-read')?.checked) return;
   const model = localFeatures(),
     members = allUnits(state.metrics.batch.opening);
-  for (const [i, key] of (r.score_keys || []).entries()) {
+  for (const [i, keys] of (r.score_keys || []).entries()) {
     const actor = $('#assign-' + i).value;
-    if (actor !== '') saveFeature(model, 'score', members[+actor]?.id, key);
+    const id = actor === '' ? null : members.find((m) => m.actor === +actor && m.side === 'board')?.id;
+    const key = keys?.[0];
+    if (!id || key?.length !== 256) continue;
+    model.score = model.score.filter((e) => JSON.stringify(e.key) !== JSON.stringify(key));
+    model.score.push({ id, key });
   }
+  model.score = model.score.slice(-300);
   writeLocal('recognition', model);
 }
 function matchScores(r, members) {
-  const model = localFeatures();
-  const matched = (r.score_keys || []).map((key) => {
-    const id = Vision.identity(key, model.score, 0.22)?.id;
-    const choices = members.filter((m) => m.id === id);
-    return choices.length === 1 ? choices[0].actor : null;
-  });
-  return matched.map((id) => (matched.filter((x) => x === id).length === 1 ? id : null));
+  const templates = [...artLibrary.features(Vision).score, ...localFeatures().score];
+  return Vision.scoreActors(
+    r.score_keys,
+    members.filter((m) => m.side === 'board'),
+    templates
+  );
 }

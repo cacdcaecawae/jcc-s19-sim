@@ -33,9 +33,9 @@ test('round record preserves all requested times and both same-name instances wi
   assert.notEqual(data.schema, index.schema);
   assert.equal(data.schema, 'jcc-round-trace/1');
   assert.equal(data.frames.length, 56);
-  assert.equal(data.frames[0].source_ms, 47718);
-  assert.equal(data.frames.at(-1).source_ms, 75187);
-  assert.equal(data.frames.at(-1).at_ms, 27469);
+  assert.equal(data.frames[0].source_ms, 47750);
+  assert.equal(data.frames.at(-1).source_ms, 75218);
+  assert.equal(data.frames.at(-1).at_ms, 27468);
   assert.equal(data.result.outcome, 'opponent');
   assert.deepEqual(data.result.damage, [1085, 767]);
   assert.equal(data.roster[0].hero, data.roster[1].hero);
@@ -240,7 +240,7 @@ test('data controls work with no forecast, follow the selected actor, and jump t
   assert.equal(game.elapsed, 8500);
   assert.match($('#seen-actor').textContent, /29.7%/);
   env.inputs.roundSeek({ value: '8490' });
-  assert.equal($('#observation-cursor').x1, (1000 * 8000) / 27469);
+  assert.equal($('#observation-cursor').x1, (1000 * 8000) / 27468);
   env.actions.seekObservation('10500');
   assert.match($('#seen-actor').textContent, /最后可见 10.00 s，后续未知/);
   env.actions.exportObservations();

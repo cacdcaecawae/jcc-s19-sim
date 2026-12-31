@@ -66,6 +66,41 @@ test('the board rotates enemy coordinates and ignores meters outside combat', ()
   assert(Vision.insideArena({ x: 1108, y: 489, width: 66 }, 1440, 810, { y: 19, scale: 0.921 }));
 });
 
+test('an opening can recover a compressed blue prefix but rejects gaps and isolated highlights', () => {
+  const f = image(120, 60);
+  const b = { x: 20, y: 15, width: 66 };
+  f.box(21, 20, 6, 2, 70, 104, 114);
+  f.box(27, 20, 9, 2, 60, 125, 159);
+  assert.equal(Vision.manaFill(f, b), 0);
+  assert.equal(Vision.manaFill(f, b, true), 0.242);
+  f.box(25, 20, 1, 2, 0, 0, 0);
+  assert.equal(Vision.manaFill(f, b, true), 0);
+  f.box(25, 20, 1, 2, 70, 104, 114);
+  f.box(27, 21, 9, 1, 0, 0, 0);
+  assert.equal(Vision.manaFill(f, b, true), 0);
+});
+
+test('opening-only alignment recovers paired slot borders without moving bars or inventing a lone item', () => {
+  const f = image();
+  f.box(492, 55, 456, 4, 30, 155, 168);
+  f.box(683, 318, 62, 5, 50, 212, 49);
+  for (const dx of [-12, -5]) f.box(683 + dx, 317, 2, 9, 202, 205, 208);
+  f.box(655, 331, 123, 33, 156, 146, 141);
+  const opening = () => Vision.analyze(f, 100, { openingOnly: true }).bars[0];
+  const initial = opening();
+  assert.equal(initial.slots, 0);
+  for (const x of [679, 703]) {
+    f.box(x, 332, 17, 17, 8, 10, 4);
+    f.box(x + 2, 334, 13, 13, 185, 192, 229);
+    if (x === 679) assert.equal(opening().slots, 0);
+  }
+  assert.equal(Vision.analyze(f, 100).bars[0].slots, 0);
+  const recovered = opening();
+  assert.equal(recovered.slots, 2);
+  for (const key of ['side', 'x', 'y', 'width', 'star', 'hp_estimate'])
+    assert.equal(recovered[key], initial[key]);
+});
+
 const hud = { scale: 1.026, y: 56 };
 const meter = (x, y, side = 'opponent') => ({ x, y, side, width: 64, slots: 0, fill: 0.95 });
 const group = (bars) => Vision.projectFormation(bars, 1440, hud, 1080);
@@ -156,6 +191,18 @@ test('clock reset, sustained engagement and stable survivors delimit the round',
     []
   );
   assert.throws(() => Vision.rounds(recording().reverse()), /递增/);
+});
+
+test('a clearer frame after the clock reset is never selected as the deployment', () => {
+  const frames = recording();
+  const before = JSON.stringify(Vision.rounds(frames)[0].opening);
+  const frame = frames[2];
+  const extra = { ...frame.bars[0], at: 'D1', star: 3, slots: 3 };
+  frames.splice(3, 0, { ...frame, time: 1250, bars: [...frame.bars, extra] });
+  const [round] = Vision.rounds(frames);
+  assert.equal(round.start, 1000);
+  assert.equal(round.opening.time, round.start);
+  assert.equal(JSON.stringify(round.opening), before);
 });
 
 test('reversed boards, camera cuts and short clips cannot fabricate observations', () => {

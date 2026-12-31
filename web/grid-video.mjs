@@ -46,29 +46,33 @@ export const GridVideo = (() => {
   }
 
   function create({ Vision, RoundGrid, RoundData, openingColors, heroes, items }) {
-    function game(motion, r, example = false) {
-      const points = motion.first.bars.map((b) => {
-        const base = { ...b, items: [] };
-        // A color key from a battle in progress is not an opening label.
-        return motion.partial
-          ? base
-          : RoundGrid.suggestOpening(b, base, Vision, openingColors, heroes, items);
-      });
+    function label(first, options) {
+      return RoundGrid.labelFirst(first, Vision, openingColors, heroes, items, options);
+    }
+    function game(motion, r, example = false, points) {
+      points ??= motion.partial
+        ? motion.first.bars.map((b) => ({ ...b, items: [] }))
+        : example
+          ? RoundGrid.exampleOpening(motion.first)
+          : label(motion.first);
       const projected = RoundGrid.track(motion, points, tiles, Vision);
-      return { r, motion, points, projected, example, label: motion.first.stage || r?.stage };
+      const stage = motion.first.stage || (motion.partial ? r?.stage : null);
+      return { r, motion, points, projected, example, label: stage };
     }
     const trace = (...args) => RoundData.collect(game(...args), tiles);
 
-    async function scan(duration, read, { signal, progress } = {}) {
-      if (!Number.isFinite(duration) || duration < 250)
+    async function scan(duration, read, { signal, progress, firstMs = 0 } = {}) {
+      if (!Number.isSafeInteger(firstMs) || firstMs < 0 || !Number.isFinite(duration) || duration - firstMs < 250)
         throw Error('录像太短，至少需要两帧能看清双方血条的画面。');
       const end = Math.floor(duration) - 1,
         step = duration < 5000 ? 250 : 500;
       const count = Math.ceil(end / step);
       const frames = [];
-      for (let i = 0; i <= count; i++) {
+      // A delayed track has no picture at zero. Keep its true first
+      // timestamp and resume on the regular grid without duplicating it.
+      for (let i = Math.floor(firstMs / step); i <= count; i++) {
         signal?.throwIfAborted();
-        const t = Math.min(i * step, end);
+        const t = Math.max(firstMs, Math.min(i * step, end));
         const f = await read(t);
         signal?.throwIfAborted();
         if (f?.time !== t) throw Error('无法准确读取时间，请换用可定位的本地视频。');
@@ -101,14 +105,31 @@ export const GridVideo = (() => {
       return { frames, segments };
     }
 
-    async function readRound(frames, coarse, next, fps, read, { progress, signal } = {}) {
+    async function readRound(frames, coarse, next, fps, read, options = {}) {
+      const { progress, signal, readOpening = read } = options;
       const bounds = await RoundGrid.refineBounds(frames, coarse, read);
       const r = bounds?.round ?? coarse;
+      if (!bounds) return { r };
+      // Resolve the opening before tracking. Only the appearance reader can
+      // provide its pixels. In-memory callers may already have the exact frame.
+      const t = r.start;
+      const sample = options.readOpening
+        ? await readOpening(t)
+        : (bounds.extra.find((f) => f.time === t) ?? frames.find((f) => f.time === t));
+      const start = sample && RoundGrid.firstFrame(t, [sample]);
+      if (!start) return { r };
+      const first = await RoundGrid.poolOpening(start, readOpening, Vision);
+      const external = await options.onOpening?.(first);
+      const points = label(first, { ...options, external });
+      bounds.extra.push(first);
       const aligned = await RoundGrid.alignedMotion(frames, bounds, next, fps, read, (n, total) =>
         progress?.('读取站位与血条', n, total)
       );
       if (!aligned?.first) return { r };
-      return game(await refine(aligned, read, { progress, signal }), r);
+      const g = game(await refine(aligned, read, { progress, signal }), r, false, points);
+      if (options.memory) RoundGrid.rememberOpening(options.memory, t, points);
+      options.onPoints?.(first, points);
+      return g;
     }
     function refine(motion, read, { progress, signal }) {
       return RoundGrid.refineMotion(motion, tiles, Vision, read, {

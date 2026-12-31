@@ -1,4 +1,4 @@
-// Display-only library combining optional bundled hero portraits with explicit local overrides.
+// Offline library combining optional bundled hero portraits with explicit local overrides.
 // The catalog, combat snapshots and raw recognition data never hold image data.
 export const LocalIcons = (() => {
   const maxFiles = 20000,
@@ -303,7 +303,32 @@ export const LocalIcons = (() => {
       for (const [key, icon] of selected) entries.set(key, icon);
       return { loaded: selected.size, invalid, matched, ignored: list.length - matched };
     }
+    // Cache by canvas identity, so replacing or clearing an icon immediately
+    // stops using the old template. No data URLs enter a numerical record.
+    const descriptors = new WeakMap();
+    function features(vision) {
+      const gear = [],
+        score = [];
+      for (const [kind, target, fraction] of [
+        ['item', gear, 0.8],
+        ['hero', score, 0.68],
+      ]) {
+        for (const [id] of catalog[kind] ?? []) {
+          const canvas = get(idOf(kind, id))?.canvas;
+          if (!canvas?.getContext) continue;
+          let key = descriptors.get(canvas);
+          if (key === undefined) {
+            const pixels = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
+            key = vision.iconKey(pixels, fraction);
+            descriptors.set(canvas, key);
+          }
+          if (key) target.push({ id, key });
+        }
+      }
+      return { gear, score };
+    }
     return {
+      features,
       add,
       loadBundled,
       counts,
