@@ -155,8 +155,9 @@ impl Gear {
         if self == other {
             // Ordinary and radiant completed items may be duplicated on one
             // unit. Artifacts and emblems retain their one-per-unit rule.
-            return self.extended() && !self.radiant()
-                && !matches!(self, Stoneplate | Vow | PromisedVow);
+            return (self.extended() && !self.radiant()
+                && !matches!(self, Stoneplate | Vow | PromisedVow))
+                || matches!(self, Thief | RadiantThief);
         }
         matches!(
             (self, other),
@@ -517,6 +518,9 @@ mod duplicate_conflict_tests {
         assert!(Gear::GoldCollector.conflicts(Gear::GoldCollector));
         assert!(Gear::Manazane.conflicts(Gear::Manazane));
         assert!(Gear::ArcanistEmblem.conflicts(Gear::ArcanistEmblem));
+        // Thief's Gloves occupy all three slots and remain exclusive.
+        assert!(Gear::Thief.conflicts(Gear::Thief));
+        assert!(Gear::RadiantThief.conflicts(Gear::RadiantThief));
     }
 
     #[test]
