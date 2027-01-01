@@ -398,3 +398,52 @@ fn jcc_19_4_item_trait_and_skill_overrides_apply_only_under_jcc_profile() {
     assert!(jcc_j.actors[2].max_hp > tft_j.actors[2].max_hp); // Galio (Jazz): 2.25% > 2.0%
     assert!(jcc_j.actors[4].max_hp < tft_j.actors[4].max_hp); // Garen (non-Jazz): 1.5% < 2.0%
 }
+
+fn valid_loadout(hero: u32, items: &[u32]) -> bool {
+    let mut v = serde_json::to_value(duel()).unwrap();
+    v["board"] = json!([{"hero": hero, "at": "A4", "items": items}]);
+    valid(v)
+}
+
+#[test]
+fn duplicate_general_items_stack_while_unique_items_stay_single() {
+    // Ordinary and Radiant completed items may be duplicated up to three slots.
+    for items in [
+        vec![2001, 2001],
+        vec![2001, 2001, 2001],
+        vec![2012, 2012],
+        vec![2023, 2023],
+        vec![2039, 2039],
+        vec![2005, 2005],
+        vec![2059, 2059],
+    ] {
+        assert!(
+            valid_loadout(4567, &items),
+            "duplicate general items should be accepted: {items:?}"
+        );
+    }
+    assert!(!valid_loadout(4567, &[2001, 2001, 2001, 2001]));
+
+    // One copy per holder: 投机者之刃、大亨之铠、金币收集者、顽强不屈、
+    // 魔蕴（用户清单写作“墨韵”）、中娅悖论、虚空护手、兹若特传送门、死亡之蔑。
+    for id in [6065, 6052, 6059, 6089, 6058, 6060, 6094, 6022, 6054] {
+        assert!(
+            valid_loadout(4567, &[id]),
+            "first copy should be accepted: {id}"
+        );
+        assert!(
+            !valid_loadout(4567, &[id, id]),
+            "duplicate unique item should be rejected: {id}"
+        );
+    }
+    for id in [41908, 41912] {
+        assert!(
+            valid_loadout(4567, &[id]),
+            "first emblem should be accepted: {id}"
+        );
+        assert!(
+            !valid_loadout(4567, &[id, id]),
+            "duplicate emblem should be rejected: {id}"
+        );
+    }
+}

@@ -140,6 +140,24 @@ impl Gear {
         }
     }
 
+    /// Items restricted to one copy per holder: the S19 unique artifacts and
+    /// every emblem. Other items may be stacked up to the three-slot limit.
+    pub fn unique_per_holder(self) -> bool {
+        use Gear::*;
+        matches!(
+            self,
+            Gambler
+                | MogulsMail
+                | GoldCollector
+                | TheIndomitable
+                | Manazane
+                | ZhonyasParadox
+                | VoidGauntlet
+                | ZzrotPortal
+                | DeathsDefiance
+        ) || self.group().is_some()
+    }
+
     pub fn conflicts(self, other: Self) -> bool {
         use Gear::*;
         if (self.extended() || other.extended())
@@ -153,7 +171,8 @@ impl Gear {
             return true;
         }
         if self == other {
-            return !matches!(self, Stoneplate | Vow | PromisedVow);
+            // Thief's Gloves fill every slot and stay exclusive.
+            return self.unique_per_holder() || matches!(self, Thief | RadiantThief);
         }
         matches!(
             (self, other),
@@ -491,5 +510,103 @@ impl Unit {
                 / 200;
             self.bonus += g.bonus_ad;
         }
+    }
+}
+
+#[cfg(test)]
+mod unique_tests {
+    use super::Gear;
+
+    #[test]
+    fn ordinary_and_radiant_items_stack_but_unique_artifacts_and_emblems_do_not() {
+        use Gear::*;
+        for item in [
+            Adaptive,
+            Archangel,
+            Bloodthirster,
+            Blue,
+            Bramble,
+            Crownguard,
+            Deathblade,
+            Deathcap,
+            DragonClaw,
+            EdgeOfNight,
+            Evenshroud,
+            Gauntlet,
+            GiantSlayer,
+            Gunblade,
+            Hand,
+            Infinity,
+            IonicSpark,
+            LastWhisper,
+            Morello,
+            Nashor,
+            Quicksilver,
+            Rageblade,
+            RedBuff,
+            Shojin,
+            Steadfast,
+            Sterak,
+            Stoneplate,
+            Sunfire,
+            Titan,
+            Vow,
+            PromisedVow,
+            Warmog,
+            RadiantInfinity,
+            RadiantBloodthirster,
+            RadiantHand,
+            RadiantStoneplate,
+        ] {
+            assert!(
+                !item.conflicts(item),
+                "{item:?} should stack with its own copy"
+            );
+        }
+
+        for item in [
+            Gambler,
+            MogulsMail,
+            GoldCollector,
+            TheIndomitable,
+            Manazane,
+            ZhonyasParadox,
+            VoidGauntlet,
+            ArcanistEmblem,
+            BeachPopEmblem,
+            Bodyguard,
+            ChoreographerEmblem,
+            ClassicalEmblem,
+            Frontman,
+            Heartsteel,
+            HitmakerEmblem,
+            HyperpopEmblem,
+            IllbeatsEmblem,
+            IonicEmblem,
+            JazzEmblem,
+            JuggernautEmblem,
+            KdaEmblem,
+            ManagerEmblem,
+            PentakillEmblem,
+            ProdigyEmblem,
+            RenegadeEmblem,
+            RockEmblem,
+            SlayerEmblem,
+            Swiftstriker,
+            TrueDamageEmblem,
+            ZzrotPortal,
+            DeathsDefiance,
+        ] {
+            assert!(
+                item.conflicts(item),
+                "{item:?} should be limited to one copy"
+            );
+        }
+
+        assert!(RadiantInfinity.conflicts(Infinity));
+        assert!(Hand.conflicts(RadiantHand));
+        assert!(Sterak.conflicts(RadiantSterak));
+        assert!(EdgeOfNight.conflicts(RadiantEdgeOfNight));
+        assert!(Vow.conflicts(PromisedVow));
     }
 }
