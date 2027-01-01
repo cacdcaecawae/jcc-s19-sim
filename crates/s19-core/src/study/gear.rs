@@ -157,7 +157,8 @@ impl Gear {
             // unit. Artifacts and emblems retain their one-per-unit rule.
             return (self.extended() && !self.radiant()
                 && !matches!(self, Stoneplate | Vow | PromisedVow))
-                || matches!(self, Thief | RadiantThief);
+                // Gambler's Blade is unique although it remains in gear.data.
+                || matches!(self, Gambler | Thief | RadiantThief);
         }
         matches!(
             (self, other),
