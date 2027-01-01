@@ -1,0 +1,330 @@
+{
+  "schema": "jcc-training-case/1",
+  "case_id": "cola06-H-2-1",
+  "match_id": "cola06",
+  "source_url": "https://www.bilibili.com/video/BV1d6CTzgExe/",
+  "video_timestamp_s": 348.0,
+  "source_timestamp_url": "https://www.bilibili.com/video/BV1d6CTzgExe/?t=348.000",
+  "patch": "19.4",
+  "split": "post_match_review",
+  "stage": "2-1",
+  "request": {
+    "profile": "jcc-19.4",
+    "round": "2-1",
+    "star": 1,
+    "board": [
+      {
+        "hero": "凯南",
+        "star": 2,
+        "at": "A4",
+        "timed_items": [
+          {
+            "at_ms": 12500,
+            "item": "负极斗篷"
+          }
+        ]
+      },
+      {
+        "hero": "芸阿娜",
+        "at": "D7",
+        "timed_items": [
+          {
+            "at_ms": 1500,
+            "item": "反曲之弓"
+          }
+        ]
+      }
+    ],
+    "opponent": [
+      {
+        "hero": "萨勒芬妮",
+        "at": "D7"
+      },
+      {
+        "hero": "吉格斯",
+        "at": "D6"
+      },
+      {
+        "hero": "萨勒芬妮",
+        "at": "D5"
+      }
+    ],
+    "board_options": {
+      "level": 3
+    },
+    "opponent_options": {
+      "level": 3
+    }
+  },
+  "actual": {
+    "outcome": "opponent",
+    "duration_ms": 27333,
+    "units": [
+      {
+        "actor": 1,
+        "damage": 1085
+      },
+      {
+        "actor": 0,
+        "damage": 767
+      }
+    ],
+    "health": [
+      {
+        "actor": 0,
+        "at_ms": 0,
+        "percent": 95.3
+      },
+      {
+        "actor": 0,
+        "at_ms": 1000,
+        "percent": 89.1
+      },
+      {
+        "actor": 0,
+        "at_ms": 2000,
+        "percent": 93.8
+      },
+      {
+        "actor": 0,
+        "at_ms": 3000,
+        "percent": 90.6
+      },
+      {
+        "actor": 0,
+        "at_ms": 4000,
+        "percent": 89.1
+      },
+      {
+        "actor": 0,
+        "at_ms": 5000,
+        "percent": 89.1
+      },
+      {
+        "actor": 0,
+        "at_ms": 6000,
+        "percent": 89.1
+      },
+      {
+        "actor": 0,
+        "at_ms": 7000,
+        "percent": 89.1
+      },
+      {
+        "actor": 0,
+        "at_ms": 8000,
+        "percent": 82.8
+      },
+      {
+        "actor": 0,
+        "at_ms": 9000,
+        "percent": 73.4
+      },
+      {
+        "actor": 0,
+        "at_ms": 10000,
+        "percent": 42.2
+      },
+      {
+        "actor": 0,
+        "at_ms": 11000,
+        "percent": 26.6
+      },
+      {
+        "actor": 0,
+        "at_ms": 12000,
+        "percent": 21.9
+      },
+      {
+        "actor": 0,
+        "at_ms": 13000,
+        "percent": 21.9
+      },
+      {
+        "actor": 0,
+        "at_ms": 14000,
+        "percent": 23.4
+      },
+      {
+        "actor": 0,
+        "at_ms": 15000,
+        "percent": 23.4
+      },
+      {
+        "actor": 0,
+        "at_ms": 16000,
+        "percent": 17.2
+      },
+      {
+        "actor": 0,
+        "at_ms": 17000,
+        "percent": 15.6
+      },
+      {
+        "actor": 0,
+        "at_ms": 18000,
+        "percent": 10.9
+      },
+      {
+        "actor": 1,
+        "at_ms": 0,
+        "percent": 95.3
+      },
+      {
+        "actor": 1,
+        "at_ms": 1000,
+        "percent": 96.9
+      },
+      {
+        "actor": 1,
+        "at_ms": 2000,
+        "percent": 96.9
+      },
+      {
+        "actor": 1,
+        "at_ms": 3000,
+        "percent": 96.9
+      },
+      {
+        "actor": 1,
+        "at_ms": 4000,
+        "percent": 96.9
+      },
+      {
+        "actor": 1,
+        "at_ms": 5000,
+        "percent": 96.9
+      },
+      {
+        "actor": 1,
+        "at_ms": 6000,
+        "percent": 96.9
+      },
+      {
+        "actor": 1,
+        "at_ms": 7000,
+        "percent": 96.9
+      },
+      {
+        "actor": 1,
+        "at_ms": 8000,
+        "percent": 96.9
+      },
+      {
+        "actor": 1,
+        "at_ms": 9000,
+        "percent": 96.9
+      },
+      {
+        "actor": 1,
+        "at_ms": 10000,
+        "percent": 96.9
+      },
+      {
+        "actor": 1,
+        "at_ms": 11000,
+        "percent": 95.3
+      },
+      {
+        "actor": 1,
+        "at_ms": 13000,
+        "percent": 95.3
+      },
+      {
+        "actor": 1,
+        "at_ms": 14000,
+        "percent": 95.3
+      },
+      {
+        "actor": 1,
+        "at_ms": 15000,
+        "percent": 95.3
+      },
+      {
+        "actor": 1,
+        "at_ms": 16000,
+        "percent": 95.3
+      },
+      {
+        "actor": 1,
+        "at_ms": 17000,
+        "percent": 95.3
+      },
+      {
+        "actor": 1,
+        "at_ms": 18000,
+        "percent": 95.3
+      },
+      {
+        "actor": 1,
+        "at_ms": 19000,
+        "percent": 73.4
+      },
+      {
+        "actor": 1,
+        "at_ms": 20000,
+        "percent": 70.3
+      },
+      {
+        "actor": 1,
+        "at_ms": 21000,
+        "percent": 67.2
+      },
+      {
+        "actor": 1,
+        "at_ms": 22000,
+        "percent": 60.9
+      },
+      {
+        "actor": 1,
+        "at_ms": 23000,
+        "percent": 56.3
+      },
+      {
+        "actor": 1,
+        "at_ms": 24000,
+        "percent": 56.3
+      },
+      {
+        "actor": 1,
+        "at_ms": 25000,
+        "percent": 53.1
+      },
+      {
+        "actor": 1,
+        "at_ms": 26000,
+        "percent": 48.4
+      },
+      {
+        "actor": 1,
+        "at_ms": 27000,
+        "percent": 20.3
+      }
+    ],
+    "first_casts": [],
+    "key_events": [
+      {
+        "at_ms": 0,
+        "kind": "opening",
+        "text": "关键帧可见战前棋盘，身份与装备以 request 中的已确认字段记录。"
+      },
+      {
+        "at_ms": 27333,
+        "kind": "scoreboard",
+        "text": "结算面板可见，胜负与伤害行按公开画面记录。"
+      }
+    ],
+    "unknown_notes": [
+      "约 1.5 秒给芸阿娜反曲弓，12.5 秒给二星凯南斗篷。敌方中间格和强化待核对。",
+      "首次施法与逐笔命中未能仅凭公开结算帧可靠标注。"
+    ],
+    "first_casts_unknown": true
+  },
+  "evidence": {
+    "label_source": "existing structured annotation + GPT keyframe review",
+    "frame_reference": "H/2-1 opening and scoreboard",
+    "visual_confidence": "low"
+  },
+  "patch_confidence": "low",
+  "patch_note": "历史公开回放，无法从视频元数据可靠确认国服小版本。仅用于跨补丁底层机制探索。"
+}

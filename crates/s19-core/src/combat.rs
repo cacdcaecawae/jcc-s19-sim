@@ -217,6 +217,8 @@ struct Fight {
     now: i32,
     ot: i32,
     pending: Vec<Vec<Hit>>,
+    /// Reserved shield absorption for the experimental end-of-tick genome mode.
+    shield_reserved: [i32; entities::MAX_ACTORS],
 }
 fn stream(mut key: [u32; 5], channel: u32, slot: usize) -> Random {
     key[0] |= (channel << 8) | slot as u32;
@@ -394,6 +396,13 @@ impl Fight {
         let mut units = deploy(b.left, false, b.stage, 100, b.perks[0], side(0));
         let split = units.len();
         units.extend(deploy(b.right, true, b.stage, b.scale, b.perks[1], side(1)));
+        if model == Model::Calibrated {
+            if let Some(genome) = tuning.rule_genome {
+                for unit in &mut units {
+                    unit.charge = unit.charge * i32::from(genome.opening_charge_permille) / 1000;
+                }
+            }
+        }
         instruments[0].apply(model, b.left, &mut units[..split]);
         instruments[1].apply(model, b.right, &mut units[split..]);
         let n = units.len();
@@ -468,7 +477,11 @@ impl Fight {
         let mut by_slot: Vec<_> = (0..n).collect();
         by_slot.sort_unstable_by_key(|&i| slot[i]);
         for i in by_slot {
-            units[i].tie = ties.tie()
+            units[i].tie = match tuning.rule_genome.map(|g| g.tie_break_mode) {
+                Some(crate::profile::TieBreakMode::Slot) => slot[i] as u64,
+                Some(crate::profile::TieBreakMode::ReverseSlot) => (55 - slot[i]) as u64,
+                Some(crate::profile::TieBreakMode::RandomStream) | None => ties.tie(),
+            };
         }
         let streams = || (0..n).map(|_| None).collect();
         let equipped = gear.iter().any(|g| !g.is_empty());
@@ -545,6 +558,7 @@ impl Fight {
             now: 0,
             ot: 0,
             pending: vec![Vec::new(); LIMIT as usize + 1],
+            shield_reserved: [0; entities::MAX_ACTORS],
         };
         if has_artifacts {
             result.artifact_opening();

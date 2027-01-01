@@ -197,6 +197,7 @@ pub(super) struct Impact {
     pub concealed: bool,
     pub mist: bool,
     pub target: usize,
+    pub rule_genome: Option<crate::profile::RuleGenome>,
 }
 
 impl Impact {
@@ -364,7 +365,7 @@ impl Impact {
             0
         };
         let penetration = self.penetration(u, h);
-        let flat = match v.key {
+        let flat_base = match v.key {
             4 if v.hero => 0,
             // Separate basics still pay the flat cost. A concentrated
             // volley against 82 armor showed 58, then 71 rising to 89.
@@ -393,6 +394,22 @@ impl Impact {
             }
             4 => [13, 16, 21][v.tier],
             _ => 0,
+        };
+        let flat = match self.rule_genome.map(|g| g.flat_block_mode) {
+            Some(crate::profile::FlatBlockMode::FirstCastPacket)
+                if h.trigger == Trigger::Cast
+                    && !v
+                        .study
+                        .get_or_insert_with(Default::default)
+                        .timers
+                        .first_contact(h.src, h.launch, self.tick) =>
+            {
+                0
+            }
+            Some(crate::profile::FlatBlockMode::Expanded) if h.trigger == Trigger::Cast => {
+                flat_base / 2
+            }
+            _ => flat_base,
         };
         let (raw, remainder) = self.amplified(u, v, h);
         let factors = self.durability(v, h);

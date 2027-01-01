@@ -1,0 +1,57 @@
+{
+  "baseline": {
+    "genome": {
+      "cast_lock_extra_ticks": 0,
+      "damage_mana_permille": 1000,
+      "flat_block_mode": "per_packet",
+      "opening_charge_permille": 1000,
+      "opening_move_delay_ticks": 0,
+      "shield_timing_mode": "immediate",
+      "through_width_permille": 1000,
+      "tie_break_mode": "random_stream"
+    },
+    "holdout_loss": 0.07102111,
+    "train_loss": 0.04620376
+  },
+  "default_jcc_profile_unchanged": true,
+  "evolution": {
+    "generations": 4,
+    "genes_explored": [
+      "cast_lock_extra_ticks",
+      "damage_mana_permille",
+      "flat_block_mode",
+      "opening_charge_permille",
+      "opening_move_delay_ticks",
+      "shield_timing_mode",
+      "through_width_permille",
+      "tie_break_mode"
+    ],
+    "history_path": "out/evolution/history.json",
+    "runs_per_case": 8,
+    "unique_candidates_evaluated": 32
+  },
+  "final": {
+    "holdout_loss": 0.07100598,
+    "report_path": "out/evolution/g05-000-77542dac5115.report.json",
+    "train_loss": 0.04463501
+  },
+  "genome": {
+    "cast_lock_extra_ticks": 2,
+    "damage_mana_permille": 1000,
+    "flat_block_mode": "per_packet",
+    "opening_charge_permille": 1000,
+    "opening_move_delay_ticks": 0,
+    "shield_timing_mode": "immediate",
+    "through_width_permille": 1000,
+    "tie_break_mode": "random_stream"
+  },
+  "genome_sha256": "77542dac511599442bc939c012d820d171a1eb7c6b45205ae7a7304d4809ca1c",
+  "schema": "jcc-evolved-rule-genome/1",
+  "source": {
+    "case_count": 5,
+    "match_count": 3,
+    "patch": "19.2e online, historical cases low confidence",
+    "training_root": "data/training"
+  },
+  "status": "experimental_candidate"
+}

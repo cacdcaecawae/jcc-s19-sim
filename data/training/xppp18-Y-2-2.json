@@ -1,0 +1,245 @@
+{
+  "schema": "jcc-training-case/1",
+  "case_id": "xppp18-Y-2-2",
+  "match_id": "xppp18",
+  "source_url": "https://www.bilibili.com/video/BV1uzUaz2EpA/",
+  "video_timestamp_s": 367.0,
+  "source_timestamp_url": "https://www.bilibili.com/video/BV1uzUaz2EpA/?t=367.000",
+  "patch": "19.4",
+  "split": "holdout",
+  "stage": "2-2",
+  "request": {
+    "profile": "jcc-19.4",
+    "round": "2-2",
+    "star": 1,
+    "board": [
+      {
+        "hero": "安妮",
+        "at": "D7"
+      }
+    ],
+    "opponent": [
+      {
+        "hero": "吉格斯",
+        "at": "D1"
+      }
+    ],
+    "board_options": {
+      "level": 3
+    },
+    "opponent_options": {
+      "level": 3
+    }
+  },
+  "actual": {
+    "outcome": "board",
+    "units": [
+      {
+        "actor": 0,
+        "damage": 511,
+        "first_attack_target": 1
+      },
+      {
+        "actor": 1,
+        "first_attack_target": 0
+      }
+    ],
+    "health": [
+      {
+        "actor": 0,
+        "at_ms": 0,
+        "percent": 98.5
+      },
+      {
+        "actor": 0,
+        "at_ms": 1000,
+        "percent": 100
+      },
+      {
+        "actor": 0,
+        "at_ms": 2000,
+        "percent": 97
+      },
+      {
+        "actor": 0,
+        "at_ms": 3000,
+        "percent": 95.5
+      },
+      {
+        "actor": 0,
+        "at_ms": 5000,
+        "percent": 90.9
+      },
+      {
+        "actor": 0,
+        "at_ms": 6000,
+        "percent": 87.9
+      },
+      {
+        "actor": 0,
+        "at_ms": 7000,
+        "percent": 87.9
+      },
+      {
+        "actor": 0,
+        "at_ms": 8000,
+        "percent": 72.7
+      },
+      {
+        "actor": 0,
+        "at_ms": 9000,
+        "percent": 66.7
+      },
+      {
+        "actor": 0,
+        "at_ms": 10000,
+        "percent": 66.7
+      },
+      {
+        "actor": 0,
+        "at_ms": 11000,
+        "percent": 66.7
+      },
+      {
+        "actor": 0,
+        "at_ms": 12000,
+        "percent": 62.1
+      },
+      {
+        "actor": 0,
+        "at_ms": 13000,
+        "percent": 62.1
+      },
+      {
+        "actor": 0,
+        "at_ms": 14000,
+        "percent": 60.6
+      },
+      {
+        "actor": 0,
+        "at_ms": 15000,
+        "percent": 57.6
+      },
+      {
+        "actor": 0,
+        "at_ms": 16000,
+        "percent": 45.5
+      },
+      {
+        "actor": 0,
+        "at_ms": 17000,
+        "percent": 45.5
+      },
+      {
+        "actor": 1,
+        "at_ms": 0,
+        "percent": 100
+      },
+      {
+        "actor": 1,
+        "at_ms": 1000,
+        "percent": 100
+      },
+      {
+        "actor": 1,
+        "at_ms": 2000,
+        "percent": 100
+      },
+      {
+        "actor": 1,
+        "at_ms": 3000,
+        "percent": 100
+      },
+      {
+        "actor": 1,
+        "at_ms": 5000,
+        "percent": 81.8
+      },
+      {
+        "actor": 1,
+        "at_ms": 6000,
+        "percent": 81.8
+      },
+      {
+        "actor": 1,
+        "at_ms": 7000,
+        "percent": 74.2
+      },
+      {
+        "actor": 1,
+        "at_ms": 8000,
+        "percent": 71.2
+      },
+      {
+        "actor": 1,
+        "at_ms": 9000,
+        "percent": 66.7
+      },
+      {
+        "actor": 1,
+        "at_ms": 10000,
+        "percent": 59.1
+      },
+      {
+        "actor": 1,
+        "at_ms": 11000,
+        "percent": 65.2
+      },
+      {
+        "actor": 1,
+        "at_ms": 12000,
+        "percent": 50
+      },
+      {
+        "actor": 1,
+        "at_ms": 13000,
+        "percent": 53
+      },
+      {
+        "actor": 1,
+        "at_ms": 14000,
+        "percent": 39.4
+      },
+      {
+        "actor": 1,
+        "at_ms": 15000,
+        "percent": 47
+      },
+      {
+        "actor": 1,
+        "at_ms": 16000,
+        "percent": 19.7
+      },
+      {
+        "actor": 1,
+        "at_ms": 17000,
+        "percent": 10.6
+      }
+    ],
+    "first_casts": [],
+    "key_events": [
+      {
+        "at_ms": 0,
+        "kind": "opening",
+        "text": "关键帧可见战前棋盘，身份与装备以 request 中的已确认字段记录。"
+      },
+      {
+        "at_ms": null,
+        "kind": "scoreboard",
+        "text": "结算面板可见但时间轴被遮挡，精确时长未知。"
+      }
+    ],
+    "unknown_notes": [
+      "结尾遮挡，首攻只有一个可能目标",
+      "首次施法与逐笔命中未能仅凭公开结算帧可靠标注。"
+    ],
+    "first_casts_unknown": true
+  },
+  "evidence": {
+    "label_source": "existing structured annotation + GPT keyframe review",
+    "frame_reference": "Y/2-2 opening and scoreboard",
+    "visual_confidence": "medium"
+  },
+  "patch_confidence": "low",
+  "patch_note": "历史公开回放，无法从视频元数据可靠确认国服小版本。仅用于跨补丁底层机制探索。"
+}

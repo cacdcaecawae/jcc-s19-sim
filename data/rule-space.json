@@ -1,0 +1,24 @@
+{
+  "schema": "jcc-rule-space/1",
+  "description": "仅作用于 Ruleset::Jcc 的通用战斗机制基因。省略 rule_genome 时保持原默认行为。",
+  "default_genome": {
+    "opening_charge_permille": 1000,
+    "opening_move_delay_ticks": 0,
+    "tie_break_mode": "random_stream",
+    "cast_lock_extra_ticks": 0,
+    "damage_mana_permille": 1000,
+    "flat_block_mode": "per_packet",
+    "through_width_permille": 1000,
+    "shield_timing_mode": "immediate"
+  },
+  "genes": [
+    {"name":"opening_charge_permille","type":"integer","default":1000,"min":500,"max":1500,"step":25,"scope":"all calibrated units","description":"开战首攻蓄力缩放"},
+    {"name":"opening_move_delay_ticks","type":"integer","default":0,"min":0,"max":8,"step":1,"scope":"all calibrated units","description":"开局移动首次机会延迟，单位为 250ms tick"},
+    {"name":"tie_break_mode","type":"enum","default":"random_stream","values":["slot","reverse_slot","random_stream"],"scope":"generic target ties","description":"同距索敌的平手键"},
+    {"name":"cast_lock_extra_ticks","type":"integer","default":0,"min":-4,"max":8,"step":1,"scope":"all calibrated casts","description":"施法后蓝条锁定和行动锁定的额外 tick"},
+    {"name":"damage_mana_permille","type":"integer","default":1000,"min":500,"max":1500,"step":25,"scope":"tank damage mana","description":"受击回蓝缩放"},
+    {"name":"flat_block_mode","type":"enum","default":"per_packet","values":["per_packet","first_cast_packet","expanded"],"scope":"generic flat mitigation","description":"固定格挡在多段伤害中的分配方式"},
+    {"name":"through_width_permille","type":"integer","default":1000,"min":250,"max":3000,"step":50,"scope":"line geometry","description":"直线技能穿透宽度"},
+    {"name":"shield_timing_mode","type":"enum","default":"immediate","values":["immediate","end_of_tick"],"scope":"all calibrated shield contacts","description":"同 tick 护盾吸收的结算时机"}
+  ]
+}

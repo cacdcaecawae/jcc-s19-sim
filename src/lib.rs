@@ -13,7 +13,9 @@ pub use input::{
     Prepared, Request, SideHistoryInput, Track, TraitCount, UnitBoostsInput, UnitHistoryInput,
     OPENING_CONDITION_CONTRACT,
 };
-pub use s19sim::profile::{calibration, panel_changes, Ruleset};
+pub use s19sim::profile::{
+    calibration, panel_changes, FlatBlockMode, RuleGenome, Ruleset, ShieldTimingMode, TieBreakMode,
+};
 
 #[cfg(test)]
 mod regression;

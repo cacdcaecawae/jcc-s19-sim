@@ -144,6 +144,13 @@ impl Prepared {
         if self.tuning.through_width_permille != 1000 {
             assumptions.push("修改了 through 直线判定的宽度，此项为几何实验。");
         }
+        if self
+            .tuning
+            .rule_genome
+            .is_some_and(|genome| genome != s19sim::profile::RuleGenome::default())
+        {
+            assumptions.push("已启用外置 RuleGenome。基因只作用于 Ruleset::Jcc 的通用机制实验，不会覆盖默认 jcc-19.4 或 tft-19.1c 行为。");
+        }
         if self.teams.iter().any(|t| {
             t.traits.iter().any(|g| g.id == 508 && g.tier > 0) && t.instrument_cells.is_empty()
         }) {

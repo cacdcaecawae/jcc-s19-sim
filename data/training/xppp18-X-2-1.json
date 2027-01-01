@@ -1,0 +1,113 @@
+{
+  "schema": "jcc-training-case/1",
+  "case_id": "xppp18-X-2-1",
+  "match_id": "xppp18",
+  "source_url": "https://www.bilibili.com/video/BV1uzUaz2EpA/",
+  "video_timestamp_s": 296.333,
+  "source_timestamp_url": "https://www.bilibili.com/video/BV1uzUaz2EpA/?t=296.333",
+  "patch": "19.4",
+  "split": "holdout",
+  "stage": "2-1",
+  "request": {
+    "profile": "jcc-19.4",
+    "round": "2-1",
+    "star": 1,
+    "board": [
+      {
+        "hero": "安妮",
+        "at": "D4"
+      }
+    ],
+    "opponent": [
+      {
+        "hero": "佐伊",
+        "at": "D7"
+      },
+      {
+        "hero": "瑟提",
+        "at": "B1",
+        "star": 2
+      },
+      {
+        "hero": "奥拉夫",
+        "at": "A7"
+      },
+      {
+        "hero": "卡特琳娜",
+        "at": "A1"
+      }
+    ],
+    "board_options": {
+      "level": 3
+    },
+    "opponent_options": {
+      "level": 4
+    }
+  },
+  "actual": {
+    "outcome": "opponent",
+    "units": [
+      {
+        "actor": 0,
+        "damage": 220
+      }
+    ],
+    "health": [
+      {
+        "actor": 0,
+        "at_ms": 1000,
+        "percent": 98.5
+      },
+      {
+        "actor": 0,
+        "at_ms": 2000,
+        "percent": 89.4
+      },
+      {
+        "actor": 0,
+        "at_ms": 3000,
+        "percent": 83.3
+      },
+      {
+        "actor": 2,
+        "at_ms": 1000,
+        "percent": 100
+      },
+      {
+        "actor": 2,
+        "at_ms": 2000,
+        "percent": 97
+      },
+      {
+        "actor": 2,
+        "at_ms": 3000,
+        "percent": 97
+      }
+    ],
+    "first_casts": [],
+    "key_events": [
+      {
+        "at_ms": 0,
+        "kind": "opening",
+        "text": "关键帧可见战前棋盘，身份与装备以 request 中的已确认字段记录。"
+      },
+      {
+        "at_ms": null,
+        "kind": "scoreboard",
+        "text": "结算面板可见但时间轴被遮挡，精确时长未知。"
+      }
+    ],
+    "unknown_notes": [
+      "结尾遮挡，对手按外观和血条估计",
+      "首次施法与逐笔命中未能仅凭公开结算帧可靠标注。"
+    ],
+    "first_casts_unknown": true
+  },
+  "evidence": {
+    "label_source": "existing structured annotation + GPT keyframe review",
+    "frame_reference": "X/2-1 opening and scoreboard",
+    "visual_confidence": "medium"
+  },
+  "patch_confidence": "low",
+  "patch_note": "历史公开回放，无法从视频元数据可靠确认国服小版本。仅用于跨补丁底层机制探索。"
+}

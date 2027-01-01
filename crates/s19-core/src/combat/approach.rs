@@ -147,6 +147,15 @@ impl Fight {
 
     pub(super) fn movement_due(&self, i: usize) -> bool {
         let t = self.now;
+        if self.model == Model::Calibrated
+            && self.tuning.rule_genome.is_some_and(|g| {
+                t <= i32::from(g.opening_move_delay_ticks)
+                    && self.units[i].attacks == 0
+                    && self.units[i].casts == 0
+            })
+        {
+            return false;
+        }
         let u = &self.units[i];
         if self.model == Model::Calibrated && (self.ot > 0 || (u.key == 81 && u.casts > 0)) {
             return true;

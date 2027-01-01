@@ -5,7 +5,7 @@ use s19sim::{
         Augment, AugmentHistory, Band, Battle, Gear, GearEvent, InstrumentCoverage, Model,
         OpeningChoices, StatuePanel, StudyInputs,
     },
-    profile::{KennenBlock, Ruleset, Tuning},
+    profile::{KennenBlock, RuleGenome, Ruleset, Tuning},
     rng::Random,
     rules::{Piece, PVP, RULES},
     season::items::Holder,
@@ -40,6 +40,9 @@ fn default_rules() -> Ruleset {
 fn default_width() -> u16 {
     1000
 }
+fn is_default_rule_genome(value: &Option<RuleGenome>) -> bool {
+    value.is_none_or(|genome| genome == RuleGenome::default())
+}
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -56,6 +59,8 @@ pub struct Request {
     pub review: bool,
     #[serde(default = "default_width")]
     pub through_width_permille: u16,
+    #[serde(default, skip_serializing_if = "is_default_rule_genome")]
+    pub rule_genome: Option<RuleGenome>,
     #[serde(default, skip_serializing_if = "KennenBlock::is_standard")]
     pub kennen_block: KennenBlock,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -748,6 +753,12 @@ impl Request {
         if !(250..=3000).contains(&self.through_width_permille) {
             return Err("through_width_permille 的实验范围为 250 至 3000".into());
         }
+        if let Some(genome) = self.rule_genome {
+            if self.profile != Ruleset::Jcc {
+                return Err("rule_genome 仅适用于 jcc-19.4，TFT 路径保持不变".into());
+            }
+            genome.validate()?;
+        }
         choices::validate_collab(self.collab)?;
         validate_round(&self.round)
     }
@@ -850,7 +861,10 @@ impl Request {
             tuning: Tuning {
                 ruleset: self.profile,
                 kennen_block: self.kennen_block,
-                through_width_permille: self.through_width_permille,
+                through_width_permille: self
+                    .rule_genome
+                    .map_or(self.through_width_permille, |g| g.through_width_permille),
+                rule_genome: self.rule_genome,
             },
         })
     }

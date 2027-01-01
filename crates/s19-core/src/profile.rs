@@ -27,12 +27,90 @@ impl KennenBlock {
     }
 }
 
+#[derive(Clone, Copy, Debug, Default, Deserialize, Serialize, Eq, PartialEq)]
+#[serde(rename_all = "snake_case")]
+pub enum TieBreakMode {
+    Slot,
+    ReverseSlot,
+    #[default]
+    RandomStream,
+}
+
+#[derive(Clone, Copy, Debug, Default, Deserialize, Serialize, Eq, PartialEq)]
+#[serde(rename_all = "snake_case")]
+pub enum FlatBlockMode {
+    #[default]
+    PerPacket,
+    FirstCastPacket,
+    Expanded,
+}
+
+#[derive(Clone, Copy, Debug, Default, Deserialize, Serialize, Eq, PartialEq)]
+#[serde(rename_all = "snake_case")]
+pub enum ShieldTimingMode {
+    #[default]
+    Immediate,
+    EndOfTick,
+}
+
+/// Serializable, generic mechanism knobs used only by the calibrated JCC path.
+/// The default genome mirrors the historical behaviour byte-for-byte.
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, Eq, PartialEq)]
+#[serde(default, deny_unknown_fields)]
+pub struct RuleGenome {
+    pub opening_charge_permille: u16,
+    pub opening_move_delay_ticks: u8,
+    pub tie_break_mode: TieBreakMode,
+    pub cast_lock_extra_ticks: i8,
+    pub damage_mana_permille: u16,
+    pub flat_block_mode: FlatBlockMode,
+    pub through_width_permille: u16,
+    pub shield_timing_mode: ShieldTimingMode,
+}
+
+impl Default for RuleGenome {
+    fn default() -> Self {
+        Self {
+            opening_charge_permille: 1000,
+            opening_move_delay_ticks: 0,
+            tie_break_mode: TieBreakMode::RandomStream,
+            cast_lock_extra_ticks: 0,
+            damage_mana_permille: 1000,
+            flat_block_mode: FlatBlockMode::PerPacket,
+            through_width_permille: 1000,
+            shield_timing_mode: ShieldTimingMode::Immediate,
+        }
+    }
+}
+
+impl RuleGenome {
+    pub fn validate(self) -> Result<(), String> {
+        if !(500..=1500).contains(&self.opening_charge_permille) {
+            return Err("rule_genome.opening_charge_permille 须为 500 至 1500".into());
+        }
+        if self.opening_move_delay_ticks > 8 {
+            return Err("rule_genome.opening_move_delay_ticks 须为 0 至 8".into());
+        }
+        if !(-4..=8).contains(&self.cast_lock_extra_ticks) {
+            return Err("rule_genome.cast_lock_extra_ticks 须为 -4 至 8".into());
+        }
+        if !(500..=1500).contains(&self.damage_mana_permille) {
+            return Err("rule_genome.damage_mana_permille 须为 500 至 1500".into());
+        }
+        if !(250..=3000).contains(&self.through_width_permille) {
+            return Err("rule_genome.through_width_permille 须为 250 至 3000".into());
+        }
+        Ok(())
+    }
+}
+
 #[derive(Clone, Copy, Debug)]
 pub struct Tuning {
     pub ruleset: Ruleset,
     pub kennen_block: KennenBlock,
     /// Total width of a through-line in thousandths of the center-to-center spacing.
     pub through_width_permille: u16,
+    pub rule_genome: Option<RuleGenome>,
 }
 
 impl Default for Tuning {
@@ -41,6 +119,7 @@ impl Default for Tuning {
             ruleset: Ruleset::Tft,
             kennen_block: KennenBlock::default(),
             through_width_permille: 1000,
+            rule_genome: None,
         }
     }
 }

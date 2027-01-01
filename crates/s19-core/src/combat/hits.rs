@@ -142,6 +142,13 @@ impl Fight {
         if hits.is_empty() {
             return;
         }
+        let defer_shield = self.model == Model::Calibrated
+            && self.tuning.rule_genome.is_some_and(|g| {
+                g.shield_timing_mode == crate::profile::ShieldTimingMode::EndOfTick
+            });
+        if defer_shield {
+            self.shield_reserved.fill(0);
+        }
         // Empty travel steps must not consume impact RNG or trigger equipment.
         if self.model == Model::Calibrated {
             hits.retain_mut(|hit| {
@@ -311,6 +318,38 @@ impl Fight {
                     self.resolve(part, &mut refresh, &mut heals);
                 }
             }
+        }
+        if defer_shield {
+            for (i, reserved) in self.shield_reserved.iter().copied().enumerate() {
+                if reserved == 0 {
+                    continue;
+                }
+                let unit = &mut self.units[i];
+                unit.shield = (unit.shield - reserved).max(0);
+                if let Some(study) = &mut unit.study {
+                    study.reserved = study.reserved.min(unit.shield);
+                    study.benefits.barrier =
+                        study.benefits.barrier.min(unit.shield - study.reserved);
+                    study.items.temporary = study
+                        .items
+                        .temporary
+                        .min(unit.shield - study.reserved - study.benefits.barrier);
+                    study.items.decaying = study.items.decaying.min(
+                        unit.shield
+                            - study.reserved
+                            - study.benefits.barrier
+                            - study.items.temporary,
+                    );
+                    study.traits.song_shield = study.traits.song_shield.min(
+                        unit.shield
+                            - study.reserved
+                            - study.benefits.barrier
+                            - study.items.temporary
+                            - study.items.decaying,
+                    );
+                }
+            }
+            self.shield_reserved.fill(0);
         }
         for (side, dirty) in refresh.into_iter().enumerate() {
             if dirty {
@@ -650,6 +689,7 @@ impl Fight {
             target: j,
             concealed,
             mist,
+            rule_genome: self.tuning.rule_genome,
         }
         .mitigate(u, v, h);
         let transferred = if let Some(k) = relay {
@@ -722,24 +762,46 @@ impl Fight {
                 16
             }
         }
-        let blocked = v.shield.min(damage);
+        let defer_shield = self.model == Model::Calibrated
+            && self.tuning.rule_genome.is_some_and(|g| {
+                g.shield_timing_mode == crate::profile::ShieldTimingMode::EndOfTick
+            });
+        let available_shield = if defer_shield && h.launch == self.now {
+            // Experimental end-of-tick policy. A shield created or refreshed
+            // during this tick is not allowed to absorb a packet launched on
+            // the same tick. Older packets still consume the reserved pool.
+            0
+        } else if defer_shield {
+            (v.shield - self.shield_reserved[j]).max(0)
+        } else {
+            v.shield
+        };
+        let blocked = available_shield.min(damage);
         v.absorbed += blocked;
         u.dealt_to_shields += blocked;
-        v.shield -= blocked;
-        if let Some(s) = &mut v.study {
-            s.reserved = s.reserved.min(v.shield);
-            s.benefits.barrier = s.benefits.barrier.min(v.shield - s.reserved);
-            s.items.temporary = s
-                .items
-                .temporary
-                .min(v.shield - s.reserved - s.benefits.barrier);
-            s.items.decaying = s
-                .items
-                .decaying
-                .min(v.shield - s.reserved - s.benefits.barrier - s.items.temporary);
-            s.traits.song_shield = s.traits.song_shield.min(
-                v.shield - s.reserved - s.benefits.barrier - s.items.temporary - s.items.decaying,
-            );
+        if defer_shield {
+            self.shield_reserved[j] += blocked;
+        } else {
+            v.shield -= blocked;
+            if let Some(s) = &mut v.study {
+                s.reserved = s.reserved.min(v.shield);
+                s.benefits.barrier = s.benefits.barrier.min(v.shield - s.reserved);
+                s.items.temporary = s
+                    .items
+                    .temporary
+                    .min(v.shield - s.reserved - s.benefits.barrier);
+                s.items.decaying = s
+                    .items
+                    .decaying
+                    .min(v.shield - s.reserved - s.benefits.barrier - s.items.temporary);
+                s.traits.song_shield = s.traits.song_shield.min(
+                    v.shield
+                        - s.reserved
+                        - s.benefits.barrier
+                        - s.items.temporary
+                        - s.items.decaying,
+                );
+            }
         }
         let deferred = if self.has_artifacts {
             v.defer_hit(damage - blocked, t, i)
@@ -890,7 +952,15 @@ impl Fight {
         }
         let grouped = self.model == Model::Cadence && v.mana < v.cap;
         if v.stats().role == Role::Tank && !h.no_mana {
-            v.grant((raw + 3 * damage).min(4250), t, true, false)
+            let base = (raw + 3 * damage).min(4250);
+            let scale = if self.model == Model::Calibrated {
+                self.tuning
+                    .rule_genome
+                    .map_or(1000, |g| i32::from(g.damage_mana_permille))
+            } else {
+                1000
+            };
+            v.grant((base * scale + 500) / 1000, t, true, false)
         }
         let pentakill = self.teams[1 - side].execute > 0 && v.hp * 10 < v.max;
         let collect =

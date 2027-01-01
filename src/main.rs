@@ -32,6 +32,7 @@ INPUT 为 JSON 文件路径，- 表示标准输入。所有数据命令都输出
   --seed N                  单局种子或批量起始种子
   --profile jcc-19.4|tft-19.1c
   --through-width N         直线宽度实验，1000 为原值
+  --rule-genome FILE        读取可演化规则基因 JSON，仅作用于 jcc-19.4
   --swap                    双方按各自视角整体换边
 
 示例
@@ -43,6 +44,7 @@ struct Flags {
     seed: Option<u32>,
     profile: Option<Ruleset>,
     width: Option<u16>,
+    rule_genome: Option<jcc_s19_sim::RuleGenome>,
     swap: bool,
 }
 fn read_json<T: serde::de::DeserializeOwned>(path: &str) -> Result<T, String> {
@@ -67,6 +69,9 @@ impl Flags {
         }
         if let Some(w) = self.width {
             r.through_width_permille = w;
+        }
+        if let Some(genome) = self.rule_genome {
+            r.rule_genome = Some(genome);
         }
         if self.swap {
             r.swap_sides();
@@ -106,6 +111,7 @@ fn command() -> Result<(), String> {
             "--through-width" => {
                 flags.width = Some(next()?.parse().map_err(|_| "直线宽度必须为整数")?)
             }
+            "--rule-genome" => flags.rule_genome = Some(read_json(&next()?)?),
             "--swap" => flags.swap = true,
             "--help" | "-h" => {
                 println!("{HELP}");

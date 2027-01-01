@@ -219,3 +219,96 @@ fn a_move_cannot_reroll_thief_or_change_the_opposing_loadout() {
     }
     assert!((1..8).any(|seed| loadouts(&r, seed) != loadouts(&r, 0)));
 }
+
+#[test]
+fn rule_genome_default_is_byte_identical_and_each_generic_gene_is_live() {
+    fn report(request: &Request) -> serde_json::Value {
+        serde_json::to_value(request.prepare().unwrap().simulate(0, true).unwrap()).unwrap()
+    }
+    let base: Request = serde_json::from_str(include_str!("../examples/8v8.json")).unwrap();
+    let baseline = report(&base);
+    let mut defaulted = base.clone();
+    defaulted.rule_genome = Some(RuleGenome::default());
+    assert_eq!(baseline, report(&defaulted));
+
+    let variants = [
+        (
+            "opening charge",
+            RuleGenome {
+                opening_charge_permille: 900,
+                ..Default::default()
+            },
+        ),
+        (
+            "opening move",
+            RuleGenome {
+                opening_move_delay_ticks: 2,
+                ..Default::default()
+            },
+        ),
+        (
+            "tie break",
+            RuleGenome {
+                tie_break_mode: TieBreakMode::Slot,
+                ..Default::default()
+            },
+        ),
+        (
+            "cast lock",
+            RuleGenome {
+                cast_lock_extra_ticks: 2,
+                ..Default::default()
+            },
+        ),
+        (
+            "damage mana",
+            RuleGenome {
+                damage_mana_permille: 700,
+                ..Default::default()
+            },
+        ),
+        (
+            "flat block",
+            RuleGenome {
+                flat_block_mode: FlatBlockMode::Expanded,
+                ..Default::default()
+            },
+        ),
+        (
+            "through width",
+            RuleGenome {
+                through_width_permille: 1500,
+                ..Default::default()
+            },
+        ),
+        (
+            "shield timing",
+            RuleGenome {
+                shield_timing_mode: ShieldTimingMode::EndOfTick,
+                ..Default::default()
+            },
+        ),
+    ];
+    for (label, genome) in variants {
+        let mut candidate = base.clone();
+        candidate.rule_genome = Some(genome);
+        assert_ne!(
+            baseline,
+            report(&candidate),
+            "{label} genome did not affect the calibrated replay"
+        );
+    }
+
+    let mut tft = base;
+    tft.profile = Ruleset::Tft;
+    let tft_baseline = report(&tft);
+    let mut tft_genome = tft.clone();
+    tft_genome.rule_genome = None;
+    assert_eq!(tft_baseline, report(&tft_genome));
+    assert!(tft.rule_genome.is_none());
+    tft_genome.rule_genome = Some(RuleGenome::default());
+    assert!(
+        tft_genome.prepare().is_err(),
+        "TFT must reject RuleGenome instead of applying it"
+    );
+}

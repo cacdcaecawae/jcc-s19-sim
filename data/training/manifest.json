@@ -1,0 +1,96 @@
+{
+  "schema": "jcc-training-manifest/1",
+  "description": "GPT 多模态关键帧复核后整理的金铲铲 S19 实战训练集。仓库只保存结构化文本，不保存版权原片。",
+  "split_policy": "按原始 match_id 整体隔离。train/holdout/post_match_review 不交叉。",
+  "sources": [
+    {
+      "id": "cola12",
+      "label": "可乐 · 12 月 12 日",
+      "url": "https://www.bilibili.com/video/BV19NywzXET1/",
+      "patch": "历史补丁",
+      "patch_confidence": "low",
+      "purpose": "探索跨补丁通用机制",
+      "rounds": [
+        "A 2-1"
+      ]
+    },
+    {
+      "id": "cola21",
+      "label": "可乐 · 12 月 21 日",
+      "url": "https://www.bilibili.com/video/BV155UZzfExf/",
+      "patch": "历史补丁",
+      "patch_confidence": "low",
+      "purpose": "历史补丁调试样本",
+      "rounds": []
+    },
+    {
+      "id": "mumu19",
+      "label": "木木ney · 12 月 19 日",
+      "url": "https://www.bilibili.com/video/BV1EUU5z2Edd/",
+      "patch": "历史补丁",
+      "patch_confidence": "low",
+      "purpose": "历史补丁调试样本，含待复核片段",
+      "rounds": [
+        "M 2-2（待复核）"
+      ]
+    },
+    {
+      "id": "xppp18",
+      "label": "xppp · 12 月 18 日",
+      "url": "https://www.bilibili.com/video/BV1uzUaz2EpA/",
+      "patch": "历史补丁",
+      "patch_confidence": "low",
+      "purpose": "历史补丁调试/留出对照",
+      "rounds": [
+        "X 2-1",
+        "Y 2-2",
+        "Y 2-3"
+      ]
+    },
+    {
+      "id": "cola06",
+      "label": "可乐 · 12 月 6 日",
+      "url": "https://www.bilibili.com/video/BV1d6CTzgExe/",
+      "patch": "历史补丁",
+      "patch_confidence": "low",
+      "purpose": "历史补丁留出对照 / H 2-1 含中途穿装复盘",
+      "rounds": [
+        "H 2-1",
+        "I 4-1（待复核）"
+      ]
+    },
+    {
+      "id": "xiaoye31",
+      "label": "小叶杯 S3 · 12 月 31 日 21 点场",
+      "url": "https://www.bilibili.com/video/BV1zH2hzHELh/",
+      "patch": "19.2e",
+      "patch_confidence": "medium",
+      "purpose": "19.2e 生效后最新补丁盲测候选，待提取训练集",
+      "rounds": []
+    },
+    {
+      "id": "tianye31",
+      "label": "田野跨年回放 · 12 月 31 日 22 点场",
+      "url": "https://www.bilibili.com/video/BV1xy2bzZEhD/",
+      "patch": "19.2e",
+      "patch_confidence": "medium",
+      "purpose": "19.2e 生效后最新补丁盲测候选，待提取训练集",
+      "rounds": []
+    }
+  ],
+  "cases": [
+    "cola12-A-2-1.json",
+    "xppp18-X-2-1.json",
+    "xppp18-Y-2-2.json",
+    "xppp18-Y-2-3.json",
+    "cola06-H-2-1.json"
+  ],
+  "pending_review": "pending_review.json",
+  "counts": {
+    "case_count": 5,
+    "match_count": 3,
+    "train": 1,
+    "holdout": 3,
+    "post_match_review": 1
+  }
+}

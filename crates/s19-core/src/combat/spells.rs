@@ -544,6 +544,15 @@ impl Fight {
             u.action_lock = t + 4
         }
         if self.model == Model::Calibrated {
+            if let Some(extra) = self
+                .tuning
+                .rule_genome
+                .map(|g| i32::from(g.cast_lock_extra_ticks))
+                .filter(|&extra| extra != 0)
+            {
+                u.lock = (u.lock + extra).max(t);
+                u.action_lock = (u.action_lock + extra).max(t);
+            }
             u.progress_cast(t);
             u.cast_guard(t);
         }

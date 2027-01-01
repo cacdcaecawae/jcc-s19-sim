@@ -1,73 +1,72 @@
-# jcc-s19-sim
+# AlphaJCC
 
-金铲铲之战 S19「棱彩音乐盛典」的非官方离线战斗分析工具。输入双方的站位、星级、装备和可选战前条件，得到一场战斗的结果，或按同一组随机种子对比两个方案。浏览器工作台、命令行和 Rust 库共用同一套计算逻辑，无需连接游戏客户端。
+AlphaJCC 是一个**基于大模型理解直播录像、实战训练集与启发式规则拟合的金铲铲 S19 战斗引擎**。核心产物是可复现的 Rust 推演内核和一套能被人类、GPT 以及测试工具共同阅读的实战 JSON。项目不把像素识别当成主线，也不声称仅凭单场录像就能证明完整手游机制。
 
-**目前适合做机制实验和复盘。** 已用 5 场公开录播的 11 个片段检查识别，记录 27 个独立对战回合，其中 4 个普通开局和 1 个中途穿装案例可直接复测。现有数据不足以估计手游预测准确率。索敌、行走、施法时序和部分技能仍依赖上游 TFT 数值模型。详见[数值复核与录播实测](docs/校准与实测.md)和[引擎验收](docs/引擎验收.md)。
+## 新主线闭环
 
-## 只把录像转成网格动图
-
-工作台启动后，打开[录像转动图](http://127.0.0.1:19719/grid)，或在「实战对照」选择「录像转网格动图」。拖入横屏录像，选择回合，点「下载 GIF 动图」。可以直接查看棋子的走位、血量和法力，无需填写阵容。也可以先试[内置 2-1 数值回合](http://127.0.0.1:19719/grid#demo)。
-
-页面已复用原仓库 [viewer/portraits](web/portraits/NOTICE.md) 内置全部 94 个棋子头像（编译时按国服英雄 ID 嵌入，2-1 示例开箱即显示）；点右上角「图标库」可导入本机目录、ZIP 或图片覆盖头像，或补齐装备、羁绊与强化图标。点棋子名校对身份，点头像单独换图，未识别棋子缺图时尝试从本次录像截取。
-
-也可以用 Node.js 在本地生成独立页面，双击生成的 `out/grid/index.html` 即可使用（加 `--no-art` 可生成不含内置头像的纯文本版）。它可以离线运行，转换期间不会请求推演接口。
-
-```sh
-node tools/build_grid_converter.mjs
-node tools/build_grid_converter.mjs out/grid/index.html --no-art
+```mermaid
+flowchart LR
+  A[公开直播回放链接] --> B[GPT 多模态看关键帧与结算图]
+  B --> C[data/training 结构化案例]
+  C --> D[固定种子批跑 Ruleset::Jcc]
+  D --> E[训练集 / 留出集评分]
+  E --> F[提出一条通用机制假设]
+  F --> G[最小 Rust 改动与单测]
+  G --> D
 ```
 
-[操作和读数说明](docs/录像对照.md)列出了短片、遮挡、蓝量缺失和头像导出的处理方式。
+1. **理解录像**。从公开页面的精确秒数开始，人工或 GPT 直接查看战前开局图、战中关键帧和结算图，记录英雄、星级、装备、强化、羁绊、站位、走位、首次施法、血量变化、胜负、时长和伤害。看不清的内容保留为 `unknown_notes`。
+2. **沉淀训练集**。`data/training/` 只保存文本 JSON、公开链接、时间戳和补丁置信度，不保存版权原片。案例按 `match_id` 整体分到 `train`、`holdout` 或 `post_match_review`，防止同一对局泄漏到不同分组。
+3. **演化规则**。`data/rule-space.json` 声明通用机制基因，`tools/fit_rules.py` 计算复合 Loss，`tools/evolve_rules.py` 让候选在训练集赛马，再用严格按 `match_id` 隔离的留出集做晋升护栏。只有训练 Loss 下降、留出 Loss 不恶化且全量回归全绿时才保留 `R_best`。
 
-## 开发与协作
+当前内核仍是实验性离线估算。国服数值从 `crates/s19-core/src/jcc-19.4.json` 载入，索敌、时间步、几何和未核验机制的状态见[《引擎规则》](docs/引擎规则.md)。首轮案例主要来自历史补丁，不能直接当作 19.2e 数值结论。
 
-[项目目标](docs/项目目标.md) · [任务看板](docs/任务看板.md) · [测试计划](docs/测试计划.md) · [决策记录](docs/decisions/README.md) · [多 Agent 协作](docs/多Agent协作.md)
+## 实战训练集与公开直播视频来源
 
-第一次接手先看 [AGENTS.md](AGENTS.md) 和[移植范围](docs/移植范围.md)。已有工作区可以跳过前两行。
+仓库不上传原始视频、截图或剪辑。下表的链接、秒数和补丁标签让任何人都能复核，历史补丁用于探索跨补丁底层机制，19.2e 源用于最新数值和盲测。`low` 表示视频元数据不足以确认小版本，`medium` 表示公开日期与补丁生效时间相符但仍待逐段复核。
 
-```sh
-git clone https://github.com/cacdcaecawae/jcc-s19-sim.git
-cd jcc-s19-sim
-python3 tools/work.py status
-python3 tools/work.py check
-python3 tools/verify.py quick
-python3 tools/verify.py full
-```
+| ID | 主播 / 日期 | 公开回放 | 补丁 | 置信度 | 用途、回合与复核秒数 |
+|---|---|---|---|---|---|
+| `cola12` | 可乐 · 12 月 12 日 | [B站回放](https://www.bilibili.com/video/BV19NywzXET1/) | 历史补丁 | low | 训练集，A 2-1，235.667s |
+| `cola21` | 可乐 · 12 月 21 日 | [B站回放](https://www.bilibili.com/video/BV155UZzfExf/) | 历史补丁 | low | 历史调试样本，暂无冻结回合 |
+| `mumu19` | 木木ney · 12 月 19 日 | [B站回放](https://www.bilibili.com/video/BV1EUU5z2Edd/) | 历史补丁 | low | 调试样本，M 2-2 待复核，749.333s |
+| `xppp18` | xppp · 12 月 18 日 | [B站回放](https://www.bilibili.com/video/BV1uzUaz2EpA/) | 历史补丁 | low | 留出对照，X 2-1 296.333s、Y 2-2 367.000s、Y 2-3 432.333s |
+| `cola06` | 可乐 · 12 月 6 日 | [B站回放](https://www.bilibili.com/video/BV1d6CTzgExe/) | 历史补丁 | low | 复盘集，H 2-1 348.000s，含中途穿装 |
+| `xiaoye31` | 小叶杯 S3 · 12 月 31 日 21 点场 | [B站回放](https://www.bilibili.com/video/BV1zH2hzHELh/) | 19.2e | medium | 最新补丁候选，待提取训练集 |
+| `tianye31` | 田野跨年回放 · 12 月 31 日 22 点场 | [B站回放](https://www.bilibili.com/video/BV1xy2bzZEhD/) | 19.2e | medium | 最新补丁候选，待提取训练集 |
 
-完整验证会构建当前版本，用临时端口比对工作台和命令行。报告写入 `out/verify/`。出现 `with_gaps` 表示已登记的输入缺口仍可复现。查看具体受影响的任务请读报告里的 GAPS。
+首批可评分案例位于 [`data/training/`](data/training/)，共有 5 个案例和 3 个独立对局。`mumu19`、`cola06` 的新增清晰度不足片段与最新 19.2e 来源放在 `pending_review.json`，没有被猜测性地加入评分。
 
-团队通过 Git 提交号对齐版本。多位开发者同时处理任务时，按[协作流程](docs/多Agent协作.md)使用独立分支和共享台账。
-
-## 打开工作台
-
-macOS 可双击 [启动工作台.command](启动工作台.command)。也可以在仓库根目录执行下方命令，然后打开 [本地工作台](http://127.0.0.1:19719/)。
-
-```sh
-cargo run --locked --release -- serve
-```
-
-首次打开会载入一场 8 对 8。以下三条路径都可直接试用。
-
-- **布阵与回放**　点「开始推演」看逐帧站位、首次施法和终局战报。选棋子可设置中途穿装时间。
-- **站位优化**　锁定不动的棋子，搜索移动和交换方案。用独立种子复测，查看同种子的调整前后回放。也可点「设为基准」后手动换装，再进入「方案对比」。
-- **实战对照**　打开「实战样本 → 穿装复盘」查看预测失败的一局，点「对照减伤假设」检查机制差异。关联本机片段后点「并排回放」，可让录像与棋盘按同一时钟播放，跳到血量偏差最大的时点。也可扫描自己的录像，核对开局、血条和结算。底部「数值校准」可搜索当前参数。
-
-服务启动后可直达[实战样本](http://127.0.0.1:19719/#samples)、[失败案例](http://127.0.0.1:19719/#case-h)和[校准表](http://127.0.0.1:19719/#calibration)。操作步骤和请求格式见[工作台与本地 API](docs/工作台.md)。
-
-## 从命令行跑第一局
-
-在仓库根目录使用 Rust 和 Cargo。开发环境为 Rust 1.96.1。首次构建会按锁文件下载依赖，之后可以离线运行。
+## 运行拟合评分器
 
 ```sh
 cargo build --locked --release
-SIM=./target/release/jcc-s19-sim
-"$SIM" run examples/duel.json
+python3 tools/fit_rules.py --out out/verify/fit-rules-baseline.json
 ```
 
-样例为二星亚索和二星布隆，双方各自放在 A4。默认种子 0 时，战斗持续 18.75 秒。亚索对生命造成 1,980 点伤害，另有 523 点被护盾吸收。首轮突刺发生在第 12 步，落点从 31 变到 23。
+评分器会先调用 `jcc-s19-sim check -` 校验每个开局 JSON，再按固定种子批跑 `replay`。需要快速检查时可使用 `--runs 8`，正式报告建议保留默认 64 次。输出包含三个分组和误差 Top 案例，重复执行得到相同 JSON。
+
+评分任意规则基因：
 
 ```sh
-mkdir -p out
+python3 tools/fit_rules.py --genome data/evolved-rule-genome.json --out out/verify/fit-evolved.json
+./target/release/jcc-s19-sim replay --rule-genome data/evolved-rule-genome.json examples/8v8.json
+```
+
+运行多代赛马并保留完整历史：
+
+```sh
+python3 tools/evolve_rules.py --generations 4 --population 8 --runs 8 \
+  --out-dir out/evolution --evolved-out data/evolved-rule-genome.json
+```
+
+`data/evolved-rule-genome.json` 是实验候选，默认 `jcc-19.4` 不会被覆盖。
+
+## 命令行与工作台
+
+```sh
+SIM=./target/release/jcc-s19-sim
+"$SIM" run examples/duel.json
 "$SIM" replay examples/duel.json > out/duel.json
 "$SIM" check examples/8v8.json
 "$SIM" sample examples/8v8.json 1000 > out/1000.json
@@ -75,83 +74,35 @@ mkdir -p out
 "$SIM" optimize examples/8v8-jhin.json balanced > out/positions.json
 "$SIM" evaluate examples/observed-timed.json > out/observed-timed.json
 "$SIM" evaluate-set examples/observed-set.json > out/observed-set.json
-"$SIM" evaluate examples/validation.json > out/evaluation.json
-"$SIM" evaluate-set examples/validation-set.json > out/verification.json
-"$SIM" grid 80 > out/grid.json
-"$SIM" catalog > out/catalog.json
 ```
 
-数据命令把 JSON 写到标准输出，报错写到标准错误并以状态码 2 退出。输入文件可用 `-` 代替，从标准输入读取。生成的 `out/` 和编译目录不进入版本控制。`validation.json` 和 `validation-set.json` 的实测列用模拟数据构造，只供接口回归。
+`run`、`replay`、`sample`、`compare`、`optimize` 和 `evaluate` 共用 Rust 内核。每方最多 4 行 7 列，`hero` 和 `items` 可填中文名称或图鉴编号。`board_options`、`opponent_options` 支持等级、乐器、偶像、复制、聚光灯、真假身、先后手偏置和单人强化。`augments`、`AugmentHistory`、投机者金币、合奏与客串等战前条件已经在输入映射、`study/choices.rs`、`study/history.rs`、`study/mix.rs` 与 `src/economy.rs` 接入，具体字段以 `check` 输出为准。
 
-## 写一份阵容
+macOS 可运行 [启动工作台.command](启动工作台.command)，或执行 `cargo run --locked --release -- serve` 后打开 <http://127.0.0.1:19719/>。工作台可以查看阵容、逐帧回放、血量和中途穿装，联调时使用临时端口，不要重启已有服务。
 
-```json
-{
-  "profile": "jcc-19.4",
-  "round": "4-1",
-  "seed": 0,
-  "star": 2,
-  "board": [
-    {"hero": "盖伦", "at": "A3"},
-    {"hero": "阿狸", "at": "D6", "items": ["珠光护手"]}
-  ],
-  "opponent": [
-    {"hero": 3552, "at": "A5"},
-    {"hero": "烬", "at": "D7", "items": [2001]}
-  ]
-}
-```
+## 可选辅助工具
 
-- 每方 4 行 7 列。A 是靠近敌人的前排，D 是后排。两方各自在自己的视角顺序填写，**对方无需手动旋转**。战斗中使用全盘 0–55 的格号，`grid` 会列出全部坐标和邻接关系。
-- `hero` 接受中文名称或四位形态编号。两种阿卡丽分别填 `5550` 和 `5551`。编号可以是数字或字符串。`items` 最多三件，支持中文名或图鉴编号。映射清单见 [catalog.json](data/catalog.json)。
-- 全局 `star` 默认 2，单枚棋子可用 `star` 覆盖。当前支持一至三星。回合接受第 2–8 阶段的第 1、2、3、5、6 个小回合。重格、越界、重名歧义、未知字段及没有适配的装备会报错。
-- `profile` 默认 `jcc-19.4`。也支持旧输入中的 `"version": "19.4"`。`tft-19.1c` 用于上游对照。`--profile` 和 `--seed` 可覆盖文件中的参数。`--swap` 连同装备、强化和战前条件交换双方位置，战报中的 `board` 始终指交换后的我方。
-- `board_options` 和 `opponent_options` 可分别指定 `level`、`instruments`、`auto_instruments`、`idol`、`copies`、`spotlight`、`true_side`（A 或 B）、`first_bias`、`second_bias` 和 `big_solo`。需要位置的选项用本方坐标，需要人物的选项用名称或形态编号。未提供时沿用内核默认值。已知选项间的冲突会被拒绝。
-- `augments` 和 `opponent_augments` 接受至多三个不同的[内核强化标签](crates/s19-core/src/study/augments.rs)，使用 snake_case，例如 `ascension`。兼容 `opponentAugments`。暂未接入完整的局外叠层和强化历史。
-- `through_width_permille` 是用于校准部分直线技能的实验参数。默认 1000，可选 250–3000。`--through-width` 可在单次运行时覆盖它。格数、行走距离和普通攻击射程保持独立。
-- 棋子可选填 `"timed_items":[{"at_ms":1500,"item":"反曲之弓"}]`。事件按时间升序填写，合成时通过 `replaces` 指定已装备的散件。支持范围与凯南减伤实验见[工作台](docs/工作台.md#中途穿装与机制实验)。
-
-## 读战报
-
-| 命令 | 重点字段 |
-|---|---|
-| `check` | `board` 和 `opponent` 中的实例编号及全局格号。`board_traits` 和 `opponent_traits` 显示羁绊计数，`tier=0` 表示未达门槛。`instruments` 为两边各自的 0–27 局部格号 |
-| `run` | `outcome` 取 `board`、`opponent`、`double_ko` 或 `timeout`。`duration_ms` 为毫秒。`scores` 分开统计扣血、护盾、承伤、过量伤害及首次施法。`damage = hp_damage + shield_damage` |
-| `replay` | 包括 `run` 的数据，另含 `replay.frames`、`equipment`、`movements`、`stuns`、`attacks`、`casts` 和 `hits`。输入 `review=true` 时 `run` 也会输出这些内容 |
-| `sample` | 从起始种子连续运行 N 局，不分配回放帧。`totals` 记录各类结果和累计值，胜率以所有局为分母。`mean_damage_by_actor` 按开局实例排序，召唤物的输出另列 |
-| `compare` | 在相同种子上配对计算，`transitions` 的行是改动前，列是改动后，索引见 `outcome_order`。`first_outcome_change_seed` 可用来单独回放第一局发生胜负变化的对局 |
-| `optimize` | 可选 `quick`、`balanced`、`deep` 或设置文件。返回候选变化、两组结果、配对检验与示例种子。`recommended=null` 表示没有足够证据推荐 |
-| `evaluate` | 对照已知结果。`prediction` 是独立推演，`brier` 统计胜负概率误差，`duration_error_ms`、`units` 和可选的 `health` 给出可观测项目的误差 |
-| `evaluate-set` | 对一组已保存的记录重新推演，`mean_brier` 按实战场次等权平均，逐项返回平均绝对误差和有效样本数 |
-
-回放的 `tick` 从 0 开始，乘 `opening.tick_ms` 得毫秒。每帧 `actors` 的下标对应 `scores[].actor`，先我方，再对方，最后预留召唤物。未出生的召唤物根据 `summons[].born` 识别。`stuns[].until_tick` 表示命中时算出的控制结束步，后续效果可能改变控制状态。`movements` 的起止格相同时也可能发生了技能。`hits` 按结算顺序记录命中，`launched` 与 `tick` 分别指发起和结算。不同事件表之间没有全局逐笔序号，同一步的最终状态以该帧为准。
-
-## 扩展与复测
-
-| 路径 | 用途 |
-|---|---|
-| [crates/s19-core](crates/s19-core/UPSTREAM.md) | Apache-2.0 上游数值内核和本地改动，含[局内参数](crates/s19-core/src/profile.rs)、[直线判定](crates/s19-core/src/combat/geometry.rs)、[位移事件](crates/s19-core/src/combat/movement.rs) |
-| [src/input.rs](src/input.rs)、[src/board.rs](src/board.rs) | 阵容校验、羁绊预览、坐标变换 |
-| [src/report.rs](src/report.rs)、[src/batch.rs](src/batch.rs) | 战报、逐帧记录和同种子对照 |
-| [站位搜索](src/optimization.rs)、[中途穿装](src/timed.rs)、[血量观测](src/evaluation/health.rs) | 候选排序与复测、时间线校验、逐时点血量对照 |
-| [识别器](web/vision.mjs)、[连续血条](web/trace.mjs)、[本机解码](tools/analyze_recording.mjs)、[录播检查](tools/check_recordings.mjs) | 浏览器与 Node 共用图像测量逻辑，原片无需上传 |
-| [同步时间轴](web/timeline.mjs)、[并排回放](web/linked.js) | 原片按开战时间与首个种子的模拟帧对齐，较早结束的一侧停在最后一帧 |
-| [src/evaluation.rs](src/evaluation.rs)、[src/studio](src/studio)、[web](web) | 实测评估、仅监听本机的 JSON 接口、编辑和回放界面 |
-| [tools/catalog.py](tools/catalog.py) | 按固定的腾讯图鉴快照复算数据映射和基础差异。仅开发时需要 Python |
-| [开发方案](开发方案.md)、[英雄核对表](docs/英雄核对表.md)、[验证用例](docs/验证用例.md) | 选型、逐个形态的待核验机制和实战测试计划 |
+原有录像测量和 `/grid` 动图工具继续可用，它们只负责毫秒级切回合、测量 2D 格位、血条和蓝条，不能替代 GPT 对英雄、装备、强化、羁绊和分歧机制的理解。需要时运行：
 
 ```sh
-cargo fmt --all -- --check
-cargo clippy --locked --workspace --all-targets -- -D warnings
-cargo test --locked --workspace
-cargo build --locked --release
-mkdir -p out
-python3 tools/check_studio.py
-node --test tests/*.test.mjs
-node tools/check_recordings.mjs
-python3 tools/compare_calibration.py > out/calibration-check.json
+node tools/build_grid_converter.mjs
+node tools/build_grid_converter.mjs out/grid/index.html --no-art
+node tools/analyze_recording.mjs --help
 ```
 
-可选的 `python3 tools/catalog.py --check` 会联网核对[腾讯图鉴](https://game.gtimg.cn/images/lol/act/jkzlk/js/19/19.19.4-S20/chess.js)。已有同一版原始文件时，使用 `--source-dir 路径 --check` 离线核对，目录需要包含 `chess.js`、`job.js`、`race.js` 和 `equip.js`。省略 `--check` 会重建两份数值文件。更换版本需重新核实形态编号和技能分支。新补丁先用 [版本差异核对工具](docs/19.2e版本核对.md)，不会自动覆盖历史规则。
+`web/vision.mjs`、`web/trace.mjs`、`tools/analyze_recording.mjs`、`tools/export_round_pack.mjs` 和 `/grid` 保留用于辅助复核，不再向纯像素认英雄方向扩写。原始视频和本机截图放在忽略目录 `out/`。
 
-上游出处及许可见 [UPSTREAM.md](crates/s19-core/UPSTREAM.md) 和 [Apache-2.0](crates/s19-core/LICENSE)。内置的 94 张棋子头像及其来源见[头像说明](web/portraits/NOTICE.md)。仓库不包含游戏音频或客户端文件。
+## 开发与验证
+
+```sh
+python3 tools/work.py check
+python3 tools/verify.py quick
+cargo test --locked --workspace
+node --test tests/*.test.mjs
+python3 -m unittest discover -s tests -p 'test_*.py' -v
+python3 tools/verify.py full --source-dir out/audit/source --reports out/audit/reports
+```
+
+完整报告写入 `out/verify/`，进化历史写入 `out/evolution/history.json`。物理底座保持固定，规则探索通过 `RuleGenome` 只作用于 `Ruleset::Jcc`，保留 `Ruleset::Tft` 的行为和回归测试。不要把训练集中的胜负魔数写进引擎，也不要自动提交或推送。
+
+项目协作入口见 [AGENTS.md](AGENTS.md)、[任务看板](docs/任务看板.md)、[测试计划](docs/测试计划.md) 和[交接流程](docs/多Agent协作.md)。上游许可见 [crates/s19-core/UPSTREAM.md](crates/s19-core/UPSTREAM.md) 与 [Apache-2.0](crates/s19-core/LICENSE)。

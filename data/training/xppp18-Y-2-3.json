@@ -1,0 +1,202 @@
+{
+  "schema": "jcc-training-case/1",
+  "case_id": "xppp18-Y-2-3",
+  "match_id": "xppp18",
+  "source_url": "https://www.bilibili.com/video/BV1uzUaz2EpA/",
+  "video_timestamp_s": 432.333,
+  "source_timestamp_url": "https://www.bilibili.com/video/BV1uzUaz2EpA/?t=432.333",
+  "patch": "19.4",
+  "split": "holdout",
+  "stage": "2-3",
+  "request": {
+    "profile": "jcc-19.4",
+    "round": "2-3",
+    "star": 1,
+    "board": [
+      {
+        "hero": "芸阿娜",
+        "at": "D1"
+      },
+      {
+        "hero": "吉格斯",
+        "at": "D3"
+      },
+      {
+        "hero": "安妮",
+        "at": "A4"
+      },
+      {
+        "hero": "塔里克",
+        "at": "A5",
+        "items": [
+          "离子火花纹章"
+        ]
+      }
+    ],
+    "opponent": [
+      {
+        "hero": "加里奥",
+        "at": "C2"
+      },
+      {
+        "hero": "奇亚娜",
+        "at": "C1",
+        "star": 2
+      },
+      {
+        "hero": "凯南",
+        "at": "A2"
+      }
+    ],
+    "board_options": {
+      "level": 4
+    },
+    "opponent_options": {
+      "level": 4
+    }
+  },
+  "actual": {
+    "outcome": "board",
+    "duration_ms": 24000,
+    "units": [
+      {
+        "actor": 0,
+        "damage": 1206
+      },
+      {
+        "actor": 1,
+        "damage": 1146
+      },
+      {
+        "actor": 2,
+        "damage": 710
+      },
+      {
+        "actor": 3,
+        "damage": 352
+      }
+    ],
+    "health": [
+      {
+        "actor": 5,
+        "at_ms": 0,
+        "percent": 100
+      },
+      {
+        "actor": 5,
+        "at_ms": 1000,
+        "percent": 100
+      },
+      {
+        "actor": 5,
+        "at_ms": 2000,
+        "percent": 98.5
+      },
+      {
+        "actor": 5,
+        "at_ms": 3000,
+        "percent": 98.5
+      },
+      {
+        "actor": 5,
+        "at_ms": 4000,
+        "percent": 98.5
+      },
+      {
+        "actor": 5,
+        "at_ms": 5000,
+        "percent": 98.5
+      },
+      {
+        "actor": 5,
+        "at_ms": 8000,
+        "percent": 95.5
+      },
+      {
+        "actor": 5,
+        "at_ms": 9000,
+        "percent": 95.5
+      },
+      {
+        "actor": 5,
+        "at_ms": 10000,
+        "percent": 95.5
+      },
+      {
+        "actor": 5,
+        "at_ms": 11000,
+        "percent": 86.4
+      },
+      {
+        "actor": 5,
+        "at_ms": 12000,
+        "percent": 83.3
+      },
+      {
+        "actor": 5,
+        "at_ms": 13000,
+        "percent": 77.3
+      },
+      {
+        "actor": 5,
+        "at_ms": 14000,
+        "percent": 60.6
+      },
+      {
+        "actor": 5,
+        "at_ms": 15000,
+        "percent": 54.5
+      },
+      {
+        "actor": 5,
+        "at_ms": 16000,
+        "percent": 45.5
+      },
+      {
+        "actor": 5,
+        "at_ms": 17000,
+        "percent": 36.4
+      },
+      {
+        "actor": 5,
+        "at_ms": 18000,
+        "percent": 34.8
+      },
+      {
+        "actor": 5,
+        "at_ms": 19000,
+        "percent": 22.7
+      },
+      {
+        "actor": 5,
+        "at_ms": 20000,
+        "percent": 16.7
+      }
+    ],
+    "first_casts": [],
+    "key_events": [
+      {
+        "at_ms": 0,
+        "kind": "opening",
+        "text": "关键帧可见战前棋盘，身份与装备以 request 中的已确认字段记录。"
+      },
+      {
+        "at_ms": 24000,
+        "kind": "scoreboard",
+        "text": "结算面板可见，胜负与伤害行按公开画面记录。"
+      }
+    ],
+    "unknown_notes": [
+      "敌方前排暂按加里奥，站位有偏差",
+      "首次施法与逐笔命中未能仅凭公开结算帧可靠标注。"
+    ],
+    "first_casts_unknown": true
+  },
+  "evidence": {
+    "label_source": "existing structured annotation + GPT keyframe review",
+    "frame_reference": "Y/2-3 opening and scoreboard",
+    "visual_confidence": "medium"
+  },
+  "patch_confidence": "low",
+  "patch_note": "历史公开回放，无法从视频元数据可靠确认国服小版本。仅用于跨补丁底层机制探索。"
+}
