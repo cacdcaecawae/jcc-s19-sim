@@ -153,7 +153,12 @@ impl Gear {
             return true;
         }
         if self == other {
-            return !matches!(self, Stoneplate | Vow | PromisedVow);
+            // Ordinary and radiant completed items may be duplicated on one
+            // unit. Artifacts and emblems retain their one-per-unit rule.
+            return (self.extended() && !self.radiant()
+                && !matches!(self, Stoneplate | Vow | PromisedVow))
+                // Gambler's Blade is unique although it remains in gear.data.
+                || matches!(self, Gambler | Thief | RadiantThief);
         }
         matches!(
             (self, other),
