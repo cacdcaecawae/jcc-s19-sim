@@ -153,7 +153,10 @@ impl Gear {
             return true;
         }
         if self == other {
-            return !matches!(self, Stoneplate | Vow | PromisedVow);
+            // Ordinary and radiant completed items may be duplicated on one
+            // unit. Artifacts and emblems retain their one-per-unit rule.
+            return self.extended() && !self.radiant()
+                && !matches!(self, Stoneplate | Vow | PromisedVow);
         }
         matches!(
             (self, other),
@@ -491,5 +494,34 @@ impl Unit {
                 / 200;
             self.bonus += g.bonus_ad;
         }
+    }
+}
+
+
+#[cfg(test)]
+mod duplicate_conflict_tests {
+    use super::super::Gear;
+
+    #[test]
+    fn ordinary_and_radiant_completed_items_can_repeat() {
+        assert!(!Gear::Infinity.conflicts(Gear::Infinity));
+        assert!(!Gear::RadiantInfinity.conflicts(Gear::RadiantInfinity));
+        assert!(!Gear::Warmog.conflicts(Gear::Warmog));
+        assert!(!Gear::RadiantWarmog.conflicts(Gear::RadiantWarmog));
+    }
+
+    #[test]
+    fn artifacts_and_emblems_remain_unique() {
+        assert!(Gear::Gambler.conflicts(Gear::Gambler));
+        assert!(Gear::MogulsMail.conflicts(Gear::MogulsMail));
+        assert!(Gear::GoldCollector.conflicts(Gear::GoldCollector));
+        assert!(Gear::Manazane.conflicts(Gear::Manazane));
+        assert!(Gear::ArcanistEmblem.conflicts(Gear::ArcanistEmblem));
+    }
+
+    #[test]
+    fn ordinary_and_radiant_versions_remain_mutually_exclusive() {
+        assert!(Gear::Infinity.conflicts(Gear::RadiantInfinity));
+        assert!(Gear::RadiantInfinity.conflicts(Gear::Infinity));
     }
 }
