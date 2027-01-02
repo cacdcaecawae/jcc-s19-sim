@@ -17,7 +17,7 @@ flowchart LR
 
 1. **理解录像**。从公开页面的精确秒数开始，人工或 GPT 直接查看战前开局图、战中关键帧和结算图，记录英雄、星级、装备、强化、羁绊、站位、走位、首次施法、血量变化、胜负、时长和伤害。看不清的内容保留为 `unknown_notes`。
 2. **沉淀训练集**。`data/training/` 只保存文本 JSON、公开链接、时间戳和补丁置信度，不保存版权原片。案例按 `match_id` 整体分到 `train`、`holdout` 或 `post_match_review`，防止同一对局泄漏到不同分组。
-3. **演化规则**。`data/rule-space.json` 声明通用机制基因，`tools/fit_rules.py` 计算复合 Loss，`tools/evolve_rules.py` 让候选在训练集赛马，再用严格按 `match_id` 隔离的留出集做晋升护栏。只有训练 Loss 下降、留出 Loss 不恶化且全量回归全绿时才保留 `R_best`。
+3. **演化规则**。`data/rule-space.json` 声明通用机制基因，`tools/fit_rules.py` 计算复合 Loss，`tools/evolve_rules.py` 让候选在训练集赛马，再用严格按 `match_id` 隔离的留出集做晋升护栏。默认每代所有候选都接受留出检查；只有训练 Loss 下降、留出 Loss 不恶化且全量回归全绿时才保留 `R_best`。如需低成本探索，可显式传 `--holdout-top N`，但历史会标记为部分覆盖，不能当作完整留出验证。
 
 当前内核仍是实验性离线估算。国服数值从 `crates/s19-core/src/jcc-19.4.json` 载入，索敌、时间步、几何和未核验机制的状态见[《引擎规则》](docs/引擎规则.md)。首轮案例主要来自历史补丁，不能直接当作 19.2e 数值结论。
 
@@ -59,6 +59,8 @@ python3 tools/fit_rules.py --genome data/evolved-rule-genome.json --out out/veri
 python3 tools/evolve_rules.py --generations 4 --population 8 --runs 8 \
   --out-dir out/evolution --evolved-out data/evolved-rule-genome.json
 ```
+
+演化历史会记录 `loss_match_weighted` 口径、候选数、留出检查数和覆盖率。默认 `population=8` 时覆盖率为 100%；`--holdout-top 3` 只适合快速探索，不能据此声称所有候选都通过留出集检验。
 
 `data/evolved-rule-genome.json` 是实验候选，默认 `jcc-19.4` 不会被覆盖。
 

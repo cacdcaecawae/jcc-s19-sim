@@ -56,6 +56,19 @@ class TrainingFitTests(unittest.TestCase):
         self.assertTrue(accepted)
         self.assertEqual(reason, "promoted")
 
+    def test_evolution_defaults_to_full_holdout_coverage_and_records_metric(self):
+        self.assertEqual(evolve_rules.holdout_limit(8, None), 8)
+        self.assertEqual(evolve_rules.holdout_limit(8, 3), 3)
+        protocol = evolve_rules.evaluation_protocol(8, None)
+        self.assertEqual(protocol["loss_metric"], "loss_match_weighted")
+        self.assertEqual(protocol["holdout_policy"], "all_candidates")
+        self.assertEqual(protocol["holdout_checked_count"], 8)
+        self.assertEqual(protocol["holdout_coverage"], 1.0)
+        partial = evolve_rules.evaluation_protocol(8, 3)
+        self.assertEqual(partial["holdout_policy"], "top_train")
+        self.assertEqual(partial["holdout_checked_count"], 3)
+        self.assertEqual(partial["holdout_coverage"], 3 / 8)
+
     def test_fit_report_is_deterministic_for_fixed_seed(self):
         binary = next((path for path in (
             ROOT / "target" / "release" / "jcc-s19-sim",

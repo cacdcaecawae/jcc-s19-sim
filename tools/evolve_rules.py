@@ -204,6 +204,33 @@ def accept_candidate(
     return True, "promoted"
 
 
+def holdout_limit(population_size: int, requested: int | None) -> int:
+    """Return how many candidates receive a holdout run.
+
+    The safe default checks every candidate. A smaller explicit limit remains
+    available for deliberately cheap exploratory runs and is recorded as such.
+    """
+    if population_size < 0:
+        raise ValueError("population_size must be non-negative")
+    if requested is None:
+        return population_size
+    if requested < 1:
+        raise ValueError("holdout-top must be positive when supplied")
+    return min(population_size, requested)
+
+
+def evaluation_protocol(population_size: int, requested: int | None) -> dict[str, Any]:
+    checked = holdout_limit(population_size, requested)
+    return {
+        "loss_metric": "loss_match_weighted",
+        "holdout_policy": "all_candidates" if requested is None else "top_train",
+        "holdout_top": requested,
+        "candidate_count": population_size,
+        "holdout_checked_count": checked,
+        "holdout_coverage": (checked / population_size) if population_size else 1.0,
+    }
+
+
 def run_fit(
     genome: dict[str, Any],
     args: argparse.Namespace,
@@ -268,14 +295,21 @@ def main() -> int:
     parser.add_argument("--evolved-out", type=pathlib.Path, default=ROOT / "data" / "evolved-rule-genome.json")
     parser.add_argument("--generations", type=int, default=4)
     parser.add_argument("--population", type=int, default=8)
-    parser.add_argument("--holdout-top", type=int, default=3)
+    parser.add_argument(
+        "--holdout-top",
+        type=int,
+        default=None,
+        help="最多对训练集前 N 名做留出检查；默认检查本代全部候选",
+    )
     parser.add_argument("--runs", type=int, default=8)
     parser.add_argument("--seed-base", type=int, default=5000)
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--candidate", action="append", type=pathlib.Path, default=[])
     args = parser.parse_args()
-    if args.generations < 1 or args.population < 1 or args.holdout_top < 1 or args.runs < 1:
-        parser.error("generations, population, holdout-top and runs must be positive")
+    if args.generations < 1 or args.population < 1 or args.runs < 1:
+        parser.error("generations, population and runs must be positive")
+    if args.holdout_top is not None and args.holdout_top < 1:
+        parser.error("holdout-top must be positive when supplied")
     if not args.binary.exists():
         parser.error(f"binary not found: {args.binary}")
     args.out_dir.mkdir(parents=True, exist_ok=True)
@@ -298,6 +332,7 @@ def main() -> int:
         "root": str(args.root),
         "runs": args.runs,
         "seed_base": args.seed_base,
+        "evaluation_protocol": evaluation_protocol(args.population, args.holdout_top),
         "generations": [],
         "baseline": baseline_row,
     }
@@ -332,29 +367,31 @@ def main() -> int:
 
         for row in rows:
             row["holdout_checked"] = False
-            row["status"] = "not_top_train"
-        for position, row in enumerate(rows[: args.holdout_top]):
-            if row["train_loss"] >= best_train - 1e-9:
-                row["status"] = "train_loss_not_lower"
-                continue
+            row["status"] = "not_holdout_checked"
+        limit = holdout_limit(len(rows), args.holdout_top)
+        for position, row in enumerate(rows[:limit]):
             holdout = run_fit(row["genome"], args, generation, 1000 + position, ["holdout"])
             row["holdout_checked"] = True
             row["holdout_loss"] = holdout["holdout_loss"]
             row["holdout_splits"] = holdout["splits"]
             row["holdout_report_path"] = holdout["report_path"]
+            if row["train_loss"] >= best_train - 1e-9:
+                row["status"] = "train_loss_not_lower"
+                continue
             accepted, reason = accept_candidate(row["train_loss"], row["holdout_loss"], best_train, best_holdout)
             row["status"] = reason
             if accepted:
                 best_train, best_holdout = row["train_loss"], row["holdout_loss"]
                 current = row["genome"]
                 r_best = current
-                break
+        protocol = evaluation_protocol(len(rows), args.holdout_top)
         history["generations"].append({
             "generation": generation,
             "r_best": r_best,
             "r_best_sha256": digest(r_best),
             "train_loss": best_train,
             "holdout_loss": best_holdout,
+            **protocol,
             "candidates": rows,
         })
 
@@ -386,6 +423,7 @@ def main() -> int:
             "genes_explored": sorted(genes_explored),
             "history_path": str(args.out_dir / "history.json"),
         },
+        "evaluation_protocol": history["evaluation_protocol"],
         "status": "experimental_candidate",
         "default_jcc_profile_unchanged": True,
     }
