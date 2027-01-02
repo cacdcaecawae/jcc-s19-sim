@@ -13,6 +13,7 @@ import argparse
 import concurrent.futures
 import hashlib
 import json
+import math
 import pathlib
 import random
 import subprocess
@@ -180,12 +181,22 @@ def changed_genes(a: dict[str, Any], b: dict[str, Any]) -> list[str]:
     return [name for name in ALL_GENES if a.get(name) != b.get(name)]
 
 
-def train_holdout(report: dict[str, Any]) -> tuple[float, float]:
+def train_holdout(
+    report: dict[str, Any], required_splits: list[str] | None = None,
+) -> tuple[float | None, float | None]:
     rows = {row["split"]: row for row in report.get("splits", [])}
+    required = set(required_splits or ["train", "holdout"])
 
-    def value(name: str) -> float:
-        raw = rows.get(name, {}).get("loss_match_weighted")
-        return float(raw) if raw is not None else float("inf")
+    def value(name: str) -> float | None:
+        if name not in required:
+            return None
+        row = rows.get(name, {})
+        if not row.get("cases") or not row.get("matches"):
+            raise ValueError(f"{name} report has no scored independent match")
+        raw = row.get("loss_match_weighted")
+        if not fit_rules.finite_number(raw):
+            raise ValueError(f"{name} report requires finite loss_match_weighted")
+        return float(raw)
 
     return value("train"), value("holdout")
 
@@ -197,6 +208,8 @@ def accept_candidate(
     best_holdout: float,
     epsilon: float = 1e-9,
 ) -> tuple[bool, str]:
+    if not all(math.isfinite(loss) for loss in (train_loss, holdout_loss, best_train, best_holdout)):
+        return False, "nonfinite_loss"
     if train_loss >= best_train - epsilon:
         return False, "train_loss_not_lower"
     if holdout_loss > best_holdout + epsilon:
@@ -265,7 +278,7 @@ def run_fit(
     if proc.returncode != 0:
         raise RuntimeError(f"fit failed for {tag}: {proc.stderr[-1000:]}")
     report = json.loads(report_path.read_text(encoding="utf-8"))
-    train_loss, holdout_loss = train_holdout(report)
+    train_loss, holdout_loss = train_holdout(report, splits)
     return {
         "genome": genome,
         "genome_sha256": digest(genome),
@@ -284,7 +297,7 @@ def score_population(population: list[dict[str, Any]], args: argparse.Namespace,
         futures = {pool.submit(run_fit, genome, args, generation, idx, ["train"]): idx for idx, genome in jobs}
         for future in concurrent.futures.as_completed(futures):
             rows.append(future.result())
-    return sorted(rows, key=lambda row: (row["train_loss"], row["holdout_loss"], row["genome_sha256"]))
+    return sorted(rows, key=lambda row: (row["train_loss"], row["genome_sha256"]))
 
 
 def main() -> int:
@@ -312,11 +325,20 @@ def main() -> int:
         parser.error("holdout-top must be positive when supplied")
     if not args.binary.exists():
         parser.error(f"binary not found: {args.binary}")
-    args.out_dir.mkdir(parents=True, exist_ok=True)
-
     _, cases = fit_rules.load_cases(args.root)
     case_count = len(cases)
     match_count = len({str(case["match_id"]) for case in cases})
+    split_counts = {
+        split: {
+            "cases": sum(case["split"] == split for case in cases),
+            "matches": len({str(case["match_id"]) for case in cases if case["split"] == split}),
+        }
+        for split in fit_rules.SPLITS
+    }
+    for split in ("train", "holdout"):
+        if not split_counts[split]["matches"]:
+            parser.error(f"{split} requires at least one independent match")
+    args.out_dir.mkdir(parents=True, exist_ok=True)
 
     # Always anchor generation 0 at the default R_0.
     r_best = default_genome()
@@ -332,7 +354,12 @@ def main() -> int:
         "root": str(args.root),
         "runs": args.runs,
         "seed_base": args.seed_base,
-        "evaluation_protocol": evaluation_protocol(args.population, args.holdout_top),
+        "evaluation_protocol": {
+            **evaluation_protocol(0, args.holdout_top),
+            "holdout_case_count": split_counts["holdout"]["cases"],
+            "holdout_match_count": split_counts["holdout"]["matches"],
+            "holdout_role": "development_validation",
+        },
         "generations": [],
         "baseline": baseline_row,
     }
@@ -385,6 +412,10 @@ def main() -> int:
                 current = row["genome"]
                 r_best = current
         protocol = evaluation_protocol(len(rows), args.holdout_top)
+        protocol["holdout_checked_count"] = sum(row["holdout_checked"] for row in rows)
+        protocol["holdout_coverage"] = protocol["holdout_checked_count"] / len(rows)
+        protocol["holdout_case_count"] = split_counts["holdout"]["cases"]
+        protocol["holdout_match_count"] = split_counts["holdout"]["matches"]
         history["generations"].append({
             "generation": generation,
             "r_best": r_best,
@@ -396,6 +427,13 @@ def main() -> int:
         })
 
     final_report = run_fit(r_best, args, args.generations + 1, 0)
+    protocol = history["evaluation_protocol"]
+    protocol["candidate_count"] = sum(row["candidate_count"] for row in history["generations"])
+    protocol["holdout_checked_count"] = sum(row["holdout_checked_count"] for row in history["generations"])
+    protocol["holdout_coverage"] = (
+        protocol["holdout_checked_count"] / protocol["candidate_count"]
+        if protocol["candidate_count"] else None
+    )
     result = {
         "schema": "jcc-evolved-rule-genome/1",
         "genome": r_best,
@@ -404,7 +442,8 @@ def main() -> int:
             "training_root": str(args.root.relative_to(ROOT)) if args.root.is_relative_to(ROOT) else str(args.root),
             "case_count": case_count,
             "match_count": match_count,
-            "patch": "19.2e online, historical cases low confidence",
+            "patch": "case labels only; see training manifest",
+            "split_counts": split_counts,
         },
         "baseline": {
             "genome": default_genome(),

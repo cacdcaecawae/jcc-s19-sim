@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 import subprocess
 import sys
+import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -68,6 +69,82 @@ class TrainingFitTests(unittest.TestCase):
         self.assertEqual(partial["holdout_policy"], "top_train")
         self.assertEqual(partial["holdout_checked_count"], 3)
         self.assertEqual(partial["holdout_coverage"], 3 / 8)
+
+    def test_evolution_rejects_nonfinite_promotion_scores(self):
+        for bad in (float("inf"), float("-inf"), float("nan")):
+            for index in range(4):
+                scores = [0.40, 0.10, 0.50, 0.10]
+                scores[index] = bad
+                with self.subTest(index=index, score=bad):
+                    self.assertEqual(
+                        evolve_rules.accept_candidate(*scores),
+                        (False, "nonfinite_loss"),
+                    )
+
+    def test_required_holdout_report_must_have_cases_matches_and_finite_loss(self):
+        train = {"split": "train", "cases": 1, "matches": 1, "loss_match_weighted": 0.4}
+        for holdout in (
+            {"split": "holdout", "cases": 0, "matches": 0, "loss_match_weighted": None},
+            {"split": "holdout", "cases": 1, "matches": 1, "loss_match_weighted": float("inf")},
+            {"split": "holdout", "cases": 1, "matches": 1, "loss_match_weighted": float("nan")},
+        ):
+            report = {"splits": [train, holdout]}
+            with self.subTest(holdout=holdout):
+                with self.assertRaises(ValueError):
+                    evolve_rules.train_holdout(report)
+                self.assertEqual(evolve_rules.train_holdout(report, ["train"]), (0.4, None))
+
+    def test_train_only_manifest_cannot_emit_evolved_genome(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            case = json.loads((TRAINING / "cola12-A-2-1.json").read_text())
+            (root / "train.json").write_text(json.dumps(case))
+            (root / "manifest.json").write_text(json.dumps({
+                "schema": "jcc-training-manifest/1", "cases": ["train.json"],
+            }))
+            output = root / "out"
+            result = subprocess.run([
+                sys.executable, str(ROOT / "tools" / "evolve_rules.py"),
+                "--root", str(root), "--binary", sys.executable,
+                "--out-dir", str(output), "--evolved-out", str(output / "genome.json"),
+                "--generations", "1", "--population", "1", "--runs", "1",
+            ], cwd=ROOT, capture_output=True, text=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("holdout requires at least one independent match", result.stderr)
+            self.assertFalse((output / "genome.json").exists())
+            self.assertFalse((output / "history.json").exists())
+
+    def test_evolution_history_distinguishes_candidate_and_match_coverage(self):
+        binary = next((path for path in (
+            ROOT / "target" / "release" / "jcc-s19-sim",
+            ROOT / "target" / "debug" / "jcc-s19-sim",
+        ) if path.is_file()), None)
+        if binary is None:
+            self.skipTest("engine binary is not built")
+        with tempfile.TemporaryDirectory() as temp:
+            for mode, expected in (([], 4), (["--holdout-top", "1"], 2)):
+                out = Path(temp) / str(expected)
+                subprocess.run([
+                    sys.executable, str(ROOT / "tools" / "evolve_rules.py"),
+                    "--binary", str(binary), "--generations", "2",
+                    "--population", "2", "--runs", "1",
+                    "--out-dir", str(out), "--evolved-out", str(out / "genome.json"),
+                    *mode,
+                ], cwd=ROOT, check=True, capture_output=True, text=True)
+                def reject_constant(value):
+                    raise ValueError(f"nonfinite JSON constant: {value}")
+                history = json.loads((out / "history.json").read_text(), parse_constant=reject_constant)
+                protocol = history["evaluation_protocol"]
+                self.assertEqual(protocol["candidate_count"], 4)
+                self.assertEqual(protocol["holdout_checked_count"], expected)
+                self.assertEqual(protocol["holdout_coverage"], expected / 4)
+                self.assertEqual(protocol["holdout_case_count"], 3)
+                self.assertEqual(protocol["holdout_match_count"], 1)
+                self.assertEqual(protocol["holdout_role"], "development_validation")
+                for generation in history["generations"]:
+                    for candidate in generation["candidates"]:
+                        if not candidate["holdout_checked"]:
+                            self.assertIsNone(candidate["holdout_loss"])
 
     def test_fit_report_is_deterministic_for_fixed_seed(self):
         binary = next((path for path in (

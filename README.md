@@ -60,7 +60,7 @@ python3 tools/evolve_rules.py --generations 4 --population 8 --runs 8 \
   --out-dir out/evolution --evolved-out data/evolved-rule-genome.json
 ```
 
-演化历史会记录 `loss_match_weighted` 口径、候选数、留出检查数和覆盖率。默认 `population=8` 时覆盖率为 100%；`--holdout-top 3` 只适合快速探索，不能据此声称所有候选都通过留出集检验。
+演化历史会记录 `loss_match_weighted` 口径、候选数、实际留出检查数和覆盖率，以及留出回合数和独立对局数。训练集或留出集没有独立对局、或者所需评分不是有限数时，中止演化。默认 `population=8` 时覆盖率为 100%；`--holdout-top 3` 只适合快速探索，不能据此声称所有候选都接受了留出集检验。当前留出集只有一个独立原始对局（3 个回合），且参与候选选择，仅属于开发验证，不是盲测。
 
 `data/evolved-rule-genome.json` 是实验候选，默认 `jcc-19.4` 不会被覆盖。
 
